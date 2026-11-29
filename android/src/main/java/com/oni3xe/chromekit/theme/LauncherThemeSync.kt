@@ -19,9 +19,14 @@ import com.oni3xe.chromekit.views.ThemeSyncWire as W
  * - [COLUMN_BACKGROUND] (String): the background mode, one of [BackgroundMode.value] (`none`,
  *   `theme`, `default`, `import`). Missing or unknown = [BackgroundMode.DEFAULT];
  * - [COLUMN_BLUR_STYLE] (String): the glass blur style, `plain` or `glass`
- *   ([com.oni3xe.chromekit.views.BlurStyle]). Missing or unknown = glass (the default).
+ *   ([com.oni3xe.chromekit.views.BlurStyle]). Missing or unknown = glass (the default);
+ * - [COLUMN_BUTTON_STYLE] (String): `classic`, `terminal` or `segmented` ([ButtonStyle.id]).
+ *   Missing or unknown = [ButtonStyle.Classic];
+ * - [COLUMN_BUTTON_SIZE] (String): `regular` or `compact` ([ButtonSize.id]). Missing or unknown =
+ *   [ButtonSize.Regular].
  * No insert, update, delete or write-mode openFile. No permission: the client pins the launcher's
- * package and signing cert instead.
+ * package and signing cert instead. The two button columns are appended; an older app ignores them
+ * and an older launcher omits them (the client then uses Classic and Regular).
  */
 object LauncherThemeContract {
     const val LAUNCHER_PACKAGE = W.LAUNCHER_PACKAGE
@@ -36,6 +41,8 @@ object LauncherThemeContract {
     const val COLUMN_WALLPAPER = W.COLUMN_WALLPAPER
     const val COLUMN_BACKGROUND = W.COLUMN_BACKGROUND
     const val COLUMN_BLUR_STYLE = W.COLUMN_BLUR_STYLE
+    const val COLUMN_BUTTON_STYLE = W.COLUMN_BUTTON_STYLE
+    const val COLUMN_BUTTON_SIZE = W.COLUMN_BUTTON_SIZE
 
     private val WALLPAPER = Regex("^content://${Regex.escape(AUTHORITY)}/$WALLPAPER_PATH/[A-Za-z0-9_-]{1,64}$")
 
@@ -50,18 +57,20 @@ object LauncherThemeContract {
      * One provider row to a [SharedTheme], or null when it isn't shared or is malformed: the theme id
      * must be known and `shared` exactly 1. Glass and Shadow are on only for exactly 1 (anything else
      * or missing = off); an invalid wallpaper is dropped; a missing or unknown background mode is
-     * [BackgroundMode.DEFAULT]; a missing or unknown blur style is the default (glass). Fail closed
-     * throughout.
+     * [BackgroundMode.DEFAULT]; a missing or unknown blur style is the default (glass); a missing or
+     * unknown button style or size is [ButtonStyle.Classic] and [ButtonSize.Regular]. Fail closed
+     * throughout. An unknown button id does not reject the row.
      */
     fun parse(
         themeId: String?, shared: Long?, glass: Long?, shadow: Long?, wallpaper: String?,
         background: String? = null, blurStyle: String? = null,
+        buttonStyle: String? = null, buttonSize: String? = null,
     ): SharedTheme? {
         if (shared != 1L) return null
         val theme = ChromekitThemes.find(themeId) ?: return null
         val uri = validWallpaper(wallpaper)
         return SharedTheme(theme.id, glass == 1L, shadow == 1L, uri, effectiveBackground(BackgroundMode.parse(background), uri),
-            com.oni3xe.chromekit.views.BlurStyle.parse(blurStyle))
+            com.oni3xe.chromekit.views.BlurStyle.parse(blurStyle), ButtonStyle.fromId(buttonStyle), ButtonSize.fromId(buttonSize))
     }
 
     /**
@@ -100,6 +109,8 @@ data class SharedTheme(
     val wallpaperUri: String?,
     val background: BackgroundMode = BackgroundMode.DEFAULT,
     val blurStyle: com.oni3xe.chromekit.views.BlurStyle = com.oni3xe.chromekit.views.BlurStyle.DEFAULT,
+    val buttonStyle: ButtonStyle = ButtonStyle.Classic,
+    val buttonSize: ButtonSize = ButtonSize.Regular,
 )
 
 /**
@@ -187,6 +198,8 @@ class LauncherThemeClient(
                     c.str(LauncherThemeContract.COLUMN_WALLPAPER),
                     c.str(LauncherThemeContract.COLUMN_BACKGROUND),
                     c.str(LauncherThemeContract.COLUMN_BLUR_STYLE),
+                    c.str(LauncherThemeContract.COLUMN_BUTTON_STYLE),
+                    c.str(LauncherThemeContract.COLUMN_BUTTON_SIZE),
                 )
             }
         }.getOrNull()

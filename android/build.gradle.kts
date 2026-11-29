@@ -23,6 +23,10 @@ android {
         compose = true
     }
 
+    lint {
+        abortOnError = true
+    }
+
     // The fonts live once in ../fonts (also used by Views apps). Compose apps get Rajdhani
     // Regular/Medium/SemiBold/Bold and JetBrains Mono Regular/Bold; Rajdhani Light is Views-only.
     sourceSets["main"].res.srcDir(file("../fonts/res-core"))

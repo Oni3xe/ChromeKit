@@ -90,7 +90,11 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import com.oni3xe.chromekit.theme.ButtonSize
+import com.oni3xe.chromekit.theme.ButtonStyle
 import com.oni3xe.chromekit.theme.CybrTheme
+import com.oni3xe.chromekit.theme.LocalButtonSize
+import com.oni3xe.chromekit.theme.LocalButtonStyle
 import com.oni3xe.chromekit.theme.chromekitGlassTint
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -161,7 +165,7 @@ fun chamferCornerTriangles(w: Float, h: Float, cut: Float, ltr: Boolean): List<F
     else listOf(floatArrayOf(w, 0f, w - c, 0f, w, c), floatArrayOf(0f, h, 0f, h - c, c, h))
 }
 
-private fun polygonPath(p: FloatArray) = Path().apply {
+internal fun polygonPath(p: FloatArray) = Path().apply {
     moveTo(p[0], p[1])
     for (i in 2 until p.size step 2) lineTo(p[i], p[i + 1])
     close()
@@ -242,10 +246,10 @@ fun Modifier.hudPress(
 }
 
 /** Colours of one control in its current state (state precedence: disabled > pressed > selected > normal). */
-private data class Look(val label: Color, val fill: Color, val frame: Color, val glow: Boolean, val dashed: Boolean)
+internal data class Look(val label: Color, val fill: Color, val frame: Color, val glow: Boolean, val dashed: Boolean)
 
 @Composable
-private fun look(press: HudPress, enabled: Boolean, selected: Boolean, normalFill: Color, normalLabel: Color? = null): Look {
+internal fun look(press: HudPress, enabled: Boolean, selected: Boolean, normalFill: Color, normalLabel: Color? = null): Look {
     val c = CybrTheme.tokens.colors
     return when {
         !enabled -> Look(c.disabled, Color.Transparent, c.disabled, glow = false, dashed = true)
@@ -278,9 +282,14 @@ private fun Modifier.hudFrame(l: Look, focused: Boolean, ringColor: Color, glowC
 }
 
 /**
- * Command button `[ LABEL ]`: label type, 40dp visual height in a 48dp touch target, 12dp label
- * padding, square, full state model. [minWidth] is the action-bar slot (104, or 72 for `[ ... ]`).
- * Labels are never truncated. [fill] is the normal-state fill (scrim when it sits over other content).
+ * Command button. With the theme defaults ([ButtonStyle.Classic], [ButtonSize.Regular]) this is
+ * `[ LABEL ]`: label type, 40dp visual height in a 48dp touch target, 12dp label padding, square,
+ * full state model. [minWidth] is the action-bar slot (104, or 72 for `[ ... ]`). Labels are never
+ * truncated. [fill] is the normal-state fill (scrim when it sits over other content).
+ *
+ * [LocalButtonStyle] and [LocalButtonSize] pick the chrome: Terminal is a `> LABEL` underline,
+ * Segmented is one segment of [HudSegmentedButtons]. [press] defaults to a live latch; pass
+ * [hudPressPreview] to pin a state.
  */
 @Composable
 fun HudButton(
@@ -291,11 +300,46 @@ fun HudButton(
     minWidth: Dp = 0.dp,
     fill: Color = Color.Transparent,
     contentDescription: String? = null,
+    press: HudPress = rememberHudPress(),
+    onClick: () -> Unit,
+) {
+    val style = LocalButtonStyle.current
+    val size = LocalButtonSize.current
+    when (style) {
+        ButtonStyle.Classic -> HudButtonClassic(label, modifier, enabled, selected, minWidth, fill, contentDescription, press, size, onClick)
+        ButtonStyle.Terminal -> TerminalControl(
+            buttonFace(style, label), modifier, enabled, selected, press, minWidth,
+            buttonVisualHeight(size), Tokens.Layout.BUTTON_TOUCH_HEIGHT_DP.dp, buttonPaddingH(size),
+            buttonTextStyle(style, size), fill, Role.Button, contentDescription, onClick,
+        )
+        ButtonStyle.Segmented -> SegmentControl(
+            buttonFace(style, label), modifier, enabled, selected, press, minWidth,
+            buttonVisualHeight(size), Tokens.Layout.BUTTON_TOUCH_HEIGHT_DP.dp, buttonPaddingH(size),
+            chromeCut(size), buttonTextStyle(style, size), fill, Role.Button, contentDescription, onClick,
+        )
+    }
+}
+
+@Composable
+private fun HudButtonClassic(
+    label: String,
+    modifier: Modifier,
+    enabled: Boolean,
+    selected: Boolean,
+    minWidth: Dp,
+    fill: Color,
+    contentDescription: String?,
+    press: HudPress,
+    size: ButtonSize,
     onClick: () -> Unit,
 ) {
     val t = CybrTheme.tokens
-    val press = rememberHudPress()
+    val regular = size == ButtonSize.Regular
     val l = look(press, enabled, selected, fill)
+    // Regular uses the same tokens the control was built with. Compact only shortens the chrome.
+    val visual = if (regular) Tokens.Layout.BUTTON_VISUAL_HEIGHT_DP.dp else buttonVisualHeight(size)
+    val pad = if (regular) Tokens.Layout.BUTTON_PADDING_H_DP.dp else buttonPaddingH(size)
+    val type = if (regular) t.type.label else buttonTextStyle(ButtonStyle.Classic, size)
     Box(
         modifier.heightIn(min = Tokens.Layout.BUTTON_TOUCH_HEIGHT_DP.dp).widthIn(min = minWidth)
             .hudPress(press, enabled, onClick = onClick)
@@ -303,12 +347,12 @@ fun HudButton(
         contentAlignment = Alignment.Center,
     ) {
         Box(
-            Modifier.widthIn(min = minWidth).heightIn(min = Tokens.Layout.BUTTON_VISUAL_HEIGHT_DP.dp)
+            Modifier.widthIn(min = minWidth).heightIn(min = visual)
                 .hudFrame(l, press.focused, t.colors.cyanBright, t.colors.red)
-                .padding(horizontal = Tokens.Layout.BUTTON_PADDING_H_DP.dp),
+                .padding(horizontal = pad),
             contentAlignment = Alignment.Center,
         ) {
-            Text(buttonLabel(label), style = t.type.label, color = l.label, maxLines = 1, softWrap = false)
+            Text(buttonLabel(label), style = type, color = l.label, maxLines = 1, softWrap = false)
         }
     }
 }
@@ -350,10 +394,15 @@ fun HudActionBar(actions: List<HudAction>, menu: HudMenuState, modifier: Modifie
     val slot = Tokens.Layout.ACTION_SLOT_DP.dp
     val menuSlot = Tokens.Layout.MENU_SLOT_DP.dp
     val gap = Tokens.Layout.ACTION_GAP_DP.dp
-    val pad = Tokens.Layout.BUTTON_PADDING_H_DP.dp
+    val style = LocalButtonStyle.current
+    val size = LocalButtonSize.current
+    val regularClassic = style == ButtonStyle.Classic && size == ButtonSize.Regular
+    val pad = if (regularClassic) Tokens.Layout.BUTTON_PADDING_H_DP.dp else buttonPaddingH(size)
+    val textStyle = if (regularClassic) t.type.label else buttonTextStyle(style, size)
     BoxWithConstraints(modifier.fillMaxWidth().padding(horizontal = Tokens.Layout.ACTION_GUTTER_DP.dp)) {
         fun width(label: String, min: Dp): Dp = with(density) {
-            val w = measurer.measure(buttonLabel(label), t.type.label).size.width.toDp() + pad * 2 + Px1 * 2
+            val face = if (regularClassic) buttonLabel(label) else buttonFace(style, label)
+            val w = measurer.measure(face, textStyle).size.width.toDp() + pad * 2 + Px1 * 2
             maxOf(min, w)
         }
         val widths = actions.map { width(it.label, slot) }
@@ -478,23 +527,68 @@ fun HudHeader(modifier: Modifier = Modifier, title: @Composable RowScope.() -> U
     }
 }
 
-/** Tab: 80 x 36 visual, 48 touch, 6dp chamfer (top-start + bottom-end), caps label without brackets; selected = cyan on cyan.deep. */
+/**
+ * Tab: 80dp wide minimum. Classic + Regular is the current tab: 36dp visual, 48dp touch, 6dp
+ * chamfer (top-start + bottom-end), caps label without brackets; selected = cyan on cyan.deep.
+ * Other styles and Compact take their height from [tabVisualHeight] inside [tabLayoutHeight]
+ * (at least the touch target, taller when the chrome needs it).
+ */
 @Composable
-fun HudTab(label: String, fullName: String, selected: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
+fun HudTab(
+    label: String,
+    fullName: String,
+    selected: Boolean,
+    modifier: Modifier = Modifier,
+    press: HudPress = rememberHudPress(),
+    onClick: () -> Unit,
+) {
+    val style = LocalButtonStyle.current
+    val size = LocalButtonSize.current
+    when (style) {
+        ButtonStyle.Classic -> HudTabClassic(label, fullName, selected, modifier, press, size, onClick)
+        ButtonStyle.Terminal -> TerminalControl(
+            tabFace(style, label), modifier, true, selected, press, Tokens.Layout.TAB_WIDTH_DP.dp,
+            tabVisualHeight(style, size), tabLayoutHeight(style, size), buttonPaddingH(size),
+            buttonTextStyle(style, size), Color.Transparent, Role.Tab, fullName, onClick,
+        )
+        ButtonStyle.Segmented -> SegmentControl(
+            tabFace(style, label), modifier, true, selected, press, Tokens.Layout.TAB_WIDTH_DP.dp,
+            tabVisualHeight(style, size), tabLayoutHeight(style, size), buttonPaddingH(size),
+            chromeCut(size), buttonTextStyle(style, size), Color.Transparent, Role.Tab, fullName, onClick,
+        )
+    }
+}
+
+@Composable
+private fun HudTabClassic(
+    label: String,
+    fullName: String,
+    selected: Boolean,
+    modifier: Modifier,
+    press: HudPress,
+    size: ButtonSize,
+    onClick: () -> Unit,
+) {
     val t = CybrTheme.tokens
-    val press = rememberHudPress()
     val l = look(press, true, selected, Color.Transparent)
+    val regular = size == ButtonSize.Regular
+    val visual = tabVisualHeight(ButtonStyle.Classic, size)
+    val shape = if (regular) t.shapes.chamfer else ChamferShape(chromeCut(size))
+    val pad = if (regular) Tokens.Layout.TAB_PADDING_H_MIN_DP.dp else buttonPaddingH(size)
+    val type = if (regular) t.type.label else buttonTextStyle(ButtonStyle.Classic, size)
+    // Regular is an exact height, the same 36dp as before. Compact is a minimum so the label can grow it.
+    val chrome = if (regular) Modifier.height(visual) else Modifier.heightIn(min = visual)
     Box(
-        modifier.heightIn(min = Tokens.Layout.TAB_TOUCH_HEIGHT_DP.dp).widthIn(min = Tokens.Layout.TAB_WIDTH_DP.dp)
+        modifier.heightIn(min = tabLayoutHeight(ButtonStyle.Classic, size)).widthIn(min = Tokens.Layout.TAB_WIDTH_DP.dp)
             .hudPress(press, role = Role.Tab, onClick = onClick).semantics { contentDescription = fullName },
         contentAlignment = Alignment.Center,
     ) {
         Box(
-            Modifier.widthIn(min = Tokens.Layout.TAB_WIDTH_DP.dp).height(Tokens.Layout.TAB_VISUAL_HEIGHT_DP.dp)
-                .clip(t.shapes.chamfer).background(l.fill).border(Px1, l.frame, t.shapes.chamfer)
-                .padding(horizontal = Tokens.Layout.TAB_PADDING_H_MIN_DP.dp),
+            Modifier.widthIn(min = Tokens.Layout.TAB_WIDTH_DP.dp).then(chrome)
+                .clip(shape).background(l.fill).border(Px1, l.frame, shape)
+                .padding(horizontal = pad),
             contentAlignment = Alignment.Center,
-        ) { Text(label.uppercase(), style = t.type.label, color = l.label, maxLines = 1, softWrap = false) }
+        ) { Text(label.uppercase(), style = type, color = l.label, maxLines = 1, softWrap = false) }
     }
 }
 

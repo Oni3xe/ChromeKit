@@ -1,0 +1,37 @@
+package com.oni3xe.chromekit.theme
+
+/**
+ * How kit buttons (and the tab chrome) draw. Stable wire id in [id]; [fromId] accepts only that
+ * exact string. Unknown, blank or null is [Classic], so a missing launcher column and an old
+ * stored value both fall back to today's controls.
+ *
+ * Framework-free (this folder is shared with Views apps). The launcher publishes [id] on
+ * `ThemeSyncWire.row`; Compose reads the enum from the theme.
+ */
+enum class ButtonStyle(val id: String) {
+    /** Today's bracket button and chamfered tab. The kit default. */
+    Classic("classic"),
+
+    /** `> LABEL` in JetBrains Mono over a 1dp underline. */
+    Terminal("terminal"),
+
+    /** One chamfered strip; a lone button is a single segment of that strip. */
+    Segmented("segmented");
+
+    companion object {
+        fun fromId(id: String?): ButtonStyle = entries.firstOrNull { it.id == id } ?: Classic
+    }
+}
+
+/**
+ * Chrome size of kit buttons and tabs. [Regular] is today's size. [Compact] is a shorter chrome.
+ * The 48dp touch target stays the floor. Unknown, blank or null is [Regular].
+ */
+enum class ButtonSize(val id: String) {
+    Regular("regular"),
+    Compact("compact");
+
+    companion object {
+        fun fromId(id: String?): ButtonSize = entries.firstOrNull { it.id == id } ?: Regular
+    }
+}

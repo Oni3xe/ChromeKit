@@ -59,5 +59,51 @@ class ThemeSettingsTest {
 
         assertEquals("green", resolveTheme("green", true, null).theme.id)
         assertEquals("red", resolveTheme(null, true, null).theme.id)
+        assertEquals(ButtonStyle.Classic, r.buttonStyle)
+        assertEquals(ButtonSize.Regular, r.buttonSize)
+        assertEquals(ButtonStyle.Classic, local.buttonStyle)
+    }
+
+    @Test fun buttonChoiceDefaultsAndRoundTrips() {
+        val fresh = ThemeSettings(MapPrefs())
+        assertEquals(ButtonStyle.Classic, fresh.buttonStyle)
+        assertEquals(ButtonSize.Regular, fresh.buttonSize)
+
+        val prefs = MapPrefs()
+        ThemeSettings(prefs).apply { buttonStyle = ButtonStyle.Terminal; buttonSize = ButtonSize.Compact }
+        val again = ThemeSettings(prefs)
+        assertEquals(ButtonStyle.Terminal, again.buttonStyle)
+        assertEquals(ButtonSize.Compact, again.buttonSize)
+        assertEquals("terminal", prefs.m[ThemeSettings.KEY_BUTTON_STYLE])
+        assertEquals("compact", prefs.m[ThemeSettings.KEY_BUTTON_SIZE])
+    }
+
+    @Test fun unstoredAppDefaultAppliesAndStoredOrUnknownDoesNot() {
+        val open = ThemeSettings(MapPrefs(), ButtonStyle.Segmented, ButtonSize.Compact)
+        assertEquals(ButtonStyle.Segmented, open.buttonStyle)
+        assertEquals(ButtonSize.Compact, open.buttonSize)
+
+        val prefs = MapPrefs()
+        prefs.m[ThemeSettings.KEY_BUTTON_STYLE] = "classic"
+        prefs.m[ThemeSettings.KEY_BUTTON_SIZE] = "nope"
+        val stored = ThemeSettings(prefs, ButtonStyle.Segmented, ButtonSize.Compact)
+        assertEquals(ButtonStyle.Classic, stored.buttonStyle)
+        assertEquals(ButtonSize.Regular, stored.buttonSize)
+
+        stored.defaultButtonStyle = ButtonStyle.Terminal
+        assertEquals(ButtonStyle.Classic, stored.buttonStyle)
+        prefs.m.remove(ThemeSettings.KEY_BUTTON_STYLE)
+        assertEquals(ButtonStyle.Terminal, stored.buttonStyle)
+    }
+
+    @Test fun followingLauncherCarriesSharedButtonChoice() {
+        val shared = SharedTheme("blue", false, false, null, buttonStyle = ButtonStyle.Segmented, buttonSize = ButtonSize.Compact)
+        val followed = resolveTheme("green", true, shared, localButtonStyle = ButtonStyle.Terminal, localButtonSize = ButtonSize.Regular)
+        assertEquals(ThemeSource.Launcher, followed.source)
+        assertEquals(ButtonStyle.Segmented, followed.buttonStyle)
+        assertEquals(ButtonSize.Compact, followed.buttonSize)
+        val local = resolveTheme("green", false, shared, localButtonStyle = ButtonStyle.Terminal, localButtonSize = ButtonSize.Regular)
+        assertEquals(ButtonStyle.Terminal, local.buttonStyle)
+        assertEquals(ButtonSize.Regular, local.buttonSize)
     }
 }

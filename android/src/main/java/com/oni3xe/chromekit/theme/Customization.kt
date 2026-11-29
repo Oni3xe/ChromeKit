@@ -97,7 +97,7 @@ fun ChromekitToggleRow(label: String, checked: Boolean, modifier: Modifier = Mod
 private fun ThemeSyncControls(state: ChromekitThemeState) {
     val t = CybrTheme.tokens
     when {
-        state.isLauncher -> ChromekitToggleRow("Apply this theme to all cybr apps (theme, glass, shadow, wallpaper)", state.shareToAllApps) {
+        state.isLauncher -> ChromekitToggleRow("Apply this theme to all cybr apps (theme, glass, shadow, wallpaper, buttons)", state.shareToAllApps) {
             state.shareWithAllApps(it)
         }
         state.followingLauncher -> Row(
