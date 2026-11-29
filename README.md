@@ -12,6 +12,7 @@ standard checker, fonts, the Compose HUD components and a reusable CI check. App
 | `tools/render_palette_preview.py` | renders regular and glass preview PNGs and a Markdown table of the palettes (Pillow, no build) |
 | `tools/check_standard.py` | UI standard checker, `compose` and `views` profiles |
 | `fonts/` | Rajdhani and JetBrains Mono, hinting removed, SIL OFL 1.1 (see `fonts/README.md`) |
+| `demo/` | button-variant gallery app, previews and screenshot tests (`cd demo && ./gradlew :app:testDebugUnitTest`); not consumed by apps |
 | `android/` | the `:chromekit` Android library (Compose): `Hud.kt`, `theme/CybrTheme.kt`, generated `Tokens.kt`, fonts |
 | `.github/workflows/chromekit-check.yml` | reusable workflow (`on: workflow_call`) running both tools |
 | `chromekit.json`, `chromekit.version` | the kit's own config, so it checks itself like an app |

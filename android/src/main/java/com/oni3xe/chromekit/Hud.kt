@@ -161,7 +161,7 @@ fun chamferCornerTriangles(w: Float, h: Float, cut: Float, ltr: Boolean): List<F
     else listOf(floatArrayOf(w, 0f, w - c, 0f, w, c), floatArrayOf(0f, h, 0f, h - c, c, h))
 }
 
-private fun polygonPath(p: FloatArray) = Path().apply {
+internal fun polygonPath(p: FloatArray) = Path().apply {
     moveTo(p[0], p[1])
     for (i in 2 until p.size step 2) lineTo(p[i], p[i + 1])
     close()
@@ -242,7 +242,7 @@ fun Modifier.hudPress(
 }
 
 /** Colours of one control in its current state (state precedence: disabled > pressed > selected > normal). */
-private data class Look(val label: Color, val fill: Color, val frame: Color, val glow: Boolean, val dashed: Boolean)
+internal data class Look(val label: Color, val fill: Color, val frame: Color, val glow: Boolean, val dashed: Boolean)
 
 @Composable
 private fun look(press: HudPress, enabled: Boolean, selected: Boolean, normalFill: Color, normalLabel: Color? = null): Look {

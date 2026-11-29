@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- Button variants (exploration, opt-in; `HudButton` and the action bar are unchanged):
+  `HudVariantButton(label, style, size)` with `HudButtonStyle` Chamfer / Neon / Bracket / Terminal /
+  Glass and `HudButtonSize` Regular (40dp) / Compact (28dp, caption label); `HudIconButton` (icon-only
+  square) and `HudSegmentedButtons` (one chamfered strip). 48dp touch target at both sizes, shared
+  state model and press latch, straight lines and token colours only. `hudPressPreview` pins a state
+  for previews/tests. `polygonPath` and `Look` in `Hud.kt` became `internal` (no behaviour change).
+- `demo/`: a small host app (button gallery, `@Preview`s, Roborazzi screenshot tests). Apps don't
+  include it.
+
 - `HudWindow` is MaxDoc-style edge-to-edge: the backdrop fills the whole window (behind
   transparent status and navigation bars); the chamfered `hudScreenFrame` sits inset over it.
   The previous opaque `Tokens.Color.BG` bezel showed as a solid-black band above the frame
