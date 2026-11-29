@@ -61,6 +61,7 @@ class ButtonScreenshotTest {
         // Captions, not button faces: the face changes with the style, these do not.
         rule.onAllNodesWithText("LIVE").assertCountEquals(2)
         rule.onAllNodesWithText("TABS").assertCountEquals(2)
+        rule.onAllNodesWithText("ROW").assertCountEquals(2)
         val f = out(name)
         rule.onNodeWithTag("shot").captureRoboImage(f, RoborazziOptions(taskType = RoborazziTaskType.Record))
         assertTrue("missing $f", f.isFile && f.length() > 0)

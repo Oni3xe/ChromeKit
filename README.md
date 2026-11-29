@@ -133,7 +133,7 @@ What the module provides:
 - `Hud.kt` (`com.oni3xe.chromekit`):
   - the press modifier (`hudPress`, `HudPress`, `PressPhase`): 140 ms latch, step-off, `KEYBOARD_TAP` haptic, glow drawn as strokes;
   - `HudButton`, `HudTab`, `HudActionBar` with the `[ ... ]` menu (`HudMenuHost`, `HudMenuState`);
-  - `HudSegmentedButtons` and the Terminal / Segmented chrome (`HudButtons.kt`), driven by the theme's button style and size;
+  - `HudButtonRow`, `HudTabRow` and `HudSegmentedButtons`: Segmented merges a row into one strip; Classic and Terminal stay separate controls (`HudButtons.kt`);
   - `HudHeader`, `hudScreenFrame`, `HudWindow`, `hudPanel`, `HudRule`, `HudTextField` (block cursor), `HudProgress`, `HudEmptyState`;
   - `ChamferShape`, `LocalReduceMotion` and `systemReduceMotion`.
 - `theme/CybrTheme.kt` (`com.oni3xe.chromekit.theme`): `CybrTheme`, `CybrTokens` and its colours, type, spacing and shapes, `ChromekitTokens` (deprecated alias: `CybrcoreTokens`), `Rajdhani`, `JetBrainsMono`, `LocalButtonStyle`, `LocalButtonSize`.
@@ -339,10 +339,27 @@ in JetBrains Mono over a 1dp underline) or `Segmented` (one chamfered strip). `B
 `Regular` (today's 40dp button, 36dp tab) or `Compact` (28dp chrome). The kit default is Classic
 and Regular: the same bracket label, the same heights, the same padding and the same type as the
 current controls. `CybrTheme` and `ChromekitTheme` provide `LocalButtonStyle` and
-`LocalButtonSize`. `HudButton`, `HudTab` and the action bar read them. `HudSegmentedButtons` is
-the strip (top-start and bottom-end cuts, 1dp dividers, secondary tint on the selected segment,
-accent fill when pressed, dashed when disabled). A `HudButton` while the style is Segmented is
-that strip with one segment.
+`LocalButtonSize`. `HudButton`, `HudTab` and the action bar read them. A row of buttons is
+`HudButtonRow`; a tab bar is `HudTabRow`. Under Classic and Terminal those rows stay separate
+controls with the usual gap. Under Segmented they merge into one strip (the same drawing as
+`HudSegmentedButtons`): one shared outline, a 1dp divider between segments, square inner corners,
+and the 45° cuts only on the outer ends (top-start of the first segment, bottom-end of the last).
+The selected segment is filled with the secondary tint, a pressed segment is filled with the
+accent, and a disabled strip is dashed. A `HudButton` that is not inside `HudButtonRow` stays a
+single segment, with both cuts.
+
+```kotlin
+HudTabRow(listOf(
+    HudRowTab("Favorites", "Favorites") { },
+    HudRowTab("All", "All", selected = true) { },
+    HudRowTab("Archive", "Archive") { },
+))
+HudButtonRow(listOf(
+    HudRowButton("Day") { },
+    HudRowButton("Week", selected = true) { },
+    HudRowButton("Month") { },
+))
+```
 
 Tab slots use `tabLayoutHeight`: at least the 48dp touch target, taller only when
 `tabVisualHeight` exceeds it. Classic + Regular stays 36dp chrome in a 48dp slot. Compact chrome

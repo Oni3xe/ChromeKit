@@ -11,13 +11,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
 import com.oni3xe.chromekit.HudButton
+import com.oni3xe.chromekit.HudButtonRow
+import com.oni3xe.chromekit.HudRowButton
+import com.oni3xe.chromekit.HudRowTab
 import com.oni3xe.chromekit.HudRule
-import com.oni3xe.chromekit.HudSegmentedButtons
-import com.oni3xe.chromekit.HudTab
+import com.oni3xe.chromekit.HudTabRow
 import com.oni3xe.chromekit.PressPhase
-import com.oni3xe.chromekit.Tokens
 import com.oni3xe.chromekit.hudPressPreview
 import com.oni3xe.chromekit.theme.ButtonSize
 import com.oni3xe.chromekit.theme.ButtonStyle
@@ -59,14 +59,31 @@ fun StyleBoard(style: ButtonStyle) {
                     }
                 }
                 Text("TABS", style = t.type.caption, color = t.colors.textMuted)
-                Row(horizontalArrangement = Arrangement.spacedBy(Tokens.Layout.TAB_GAP_DP.dp), verticalAlignment = Alignment.CenterVertically) {
-                    HudTab("Favorites", "Favorites", selected = false) {}
-                    HudTab("All", "All", selected = true) {}
-                    HudTab("Archive", "Archive", selected = false, press = hudPressPreview(PressPhase.Pressed)) {}
-                }
-                if (style == ButtonStyle.Segmented) {
-                    HudSegmentedButtons(listOf("Favorites", "All", "Archive"), selectedIndex = 1, onSelect = {})
-                }
+                HudTabRow(
+                    listOf(
+                        HudRowTab("Favorites", "Favorites") {},
+                        HudRowTab("All", "All", selected = true) {},
+                        HudRowTab("Archive", "Archive") {},
+                    ),
+                    presses = listOf(
+                        hudPressPreview(PressPhase.Normal),
+                        hudPressPreview(PressPhase.Normal),
+                        hudPressPreview(PressPhase.Pressed),
+                    ),
+                )
+                Text("ROW", style = t.type.caption, color = t.colors.textMuted)
+                HudButtonRow(
+                    listOf(
+                        HudRowButton("Day") {},
+                        HudRowButton("Week", selected = true) {},
+                        HudRowButton("Month") {},
+                    ),
+                    presses = listOf(
+                        hudPressPreview(PressPhase.Normal),
+                        hudPressPreview(PressPhase.Normal),
+                        hudPressPreview(PressPhase.Pressed),
+                    ),
+                )
             }
         }
     }
@@ -75,7 +92,7 @@ fun StyleBoard(style: ButtonStyle) {
 private fun styleNote(style: ButtonStyle) = when (style) {
     ButtonStyle.Classic -> "bracket label, square frame"
     ButtonStyle.Terminal -> "> mono label over an underline"
-    ButtonStyle.Segmented -> "one chamfered strip, and a single segment"
+    ButtonStyle.Segmented -> "one shared strip; a lone button stays a single segment"
 }
 
 @Composable

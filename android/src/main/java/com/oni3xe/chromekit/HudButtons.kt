@@ -1,5 +1,6 @@
 package com.oni3xe.chromekit
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -32,6 +33,7 @@ import com.oni3xe.chromekit.theme.ButtonSize
 import com.oni3xe.chromekit.theme.ButtonStyle
 import com.oni3xe.chromekit.theme.CybrTheme
 import com.oni3xe.chromekit.theme.LocalButtonSize
+import com.oni3xe.chromekit.theme.LocalButtonStyle
 
 /*
  * Terminal and Segmented chrome. Classic stays in Hud.kt. Every colour is a token; the outline is
@@ -104,6 +106,27 @@ fun buttonTextStyle(style: ButtonStyle, size: ButtonSize): TextStyle {
 fun hudPressPreview(phase: PressPhase, focused: Boolean = false): HudPress = HudPress().apply {
     this.phase = phase
     this.focused = focused
+}
+
+/** Where a segment sits in a merged strip. Inner corners stay square; only the outer ends are cut. */
+internal enum class SegmentPlace { Only, First, Middle, Last }
+
+/**
+ * Outline of one segment. [Only] is the full top-start + bottom-end chamfer (a lone button).
+ * [First] keeps the top-start cut, [Last] the bottom-end cut, [Middle] is a rectangle. No inner cut.
+ */
+internal fun segmentOutline(w: Float, h: Float, cut: Float, place: SegmentPlace, ltr: Boolean): FloatArray = when (place) {
+    SegmentPlace.Only -> opposingChamferOutline(w, h, cut, 0f, ltr)
+    SegmentPlace.Middle -> opposingChamferOutline(w, h, 0f, 0f, ltr)
+    SegmentPlace.First -> squareOneCut(opposingChamferOutline(w, h, cut, 0f, ltr), w, h, keepTop = true, ltr = ltr)
+    SegmentPlace.Last -> squareOneCut(opposingChamferOutline(w, h, cut, 0f, ltr), w, h, keepTop = false, ltr = ltr)
+}
+
+internal fun segmentPlace(index: Int, count: Int): SegmentPlace = when {
+    count <= 1 -> SegmentPlace.Only
+    index <= 0 -> SegmentPlace.First
+    index >= count - 1 -> SegmentPlace.Last
+    else -> SegmentPlace.Middle
 }
 
 /**
@@ -229,12 +252,116 @@ internal fun SegmentControl(
     }
 }
 
+/** One button in [HudButtonRow]. */
+data class HudRowButton(
+    val label: String,
+    val enabled: Boolean = true,
+    val selected: Boolean = false,
+    val contentDescription: String? = null,
+    val onClick: () -> Unit,
+)
+
+/** One tab in [HudTabRow]. */
+data class HudRowTab(
+    val label: String,
+    val fullName: String,
+    val selected: Boolean = false,
+    val onClick: () -> Unit,
+)
+
 /**
- * One chamfered strip of [options]. The outer cut is the kit's top-start + bottom-end chamfer;
- * 1dp rules divide the segments. The selected segment is filled with the secondary tint
- * (`cyan.deep`) and secondary text; a pressed segment is filled with the accent; disabled is a
- * dashed outline. [size] defaults to the theme. A lone [HudButton] in [ButtonStyle.Segmented] is
- * this strip with one segment.
+ * A row of buttons. Classic and Terminal lay them out as separate controls with the action gap.
+ * Segmented merges them into one strip: one shared outline, 1dp dividers, square inner corners,
+ * and the 45° cuts only on the outer ends. A [HudButton] that is not in this row stays a single
+ * segment, with both cuts.
+ */
+@Composable
+fun HudButtonRow(
+    buttons: List<HudRowButton>,
+    modifier: Modifier = Modifier,
+    presses: List<HudPress>? = null,
+) {
+    if (buttons.isEmpty()) return
+    val style = LocalButtonStyle.current
+    val size = LocalButtonSize.current
+    if (style == ButtonStyle.Segmented) {
+        SegmentStrip(
+            segments = buttons.map { b ->
+                StripSegment(buttonFace(style, b.label), b.enabled, b.selected, 0.dp, Role.Button, b.contentDescription, b.onClick)
+            },
+            modifier = modifier,
+            visual = buttonVisualHeight(size),
+            cut = chromeCut(size),
+            pad = buttonPaddingH(size),
+            textStyle = buttonTextStyle(style, size),
+            presses = presses,
+        )
+    } else {
+        Row(
+            modifier,
+            horizontalArrangement = Arrangement.spacedBy(Tokens.Layout.ACTION_GAP_DP.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            buttons.forEachIndexed { i, b ->
+                val press = presses?.getOrNull(i) ?: rememberHudPress()
+                HudButton(
+                    b.label, enabled = b.enabled, selected = b.selected,
+                    contentDescription = b.contentDescription, press = press, onClick = b.onClick,
+                )
+            }
+        }
+    }
+}
+
+/**
+ * A tab bar. Classic and Terminal are separate tabs with the tab gap (Classic + Regular is the
+ * current chamfered tab). Segmented merges them into the same strip as [HudButtonRow] and
+ * [HudSegmentedButtons].
+ */
+@Composable
+fun HudTabRow(
+    tabs: List<HudRowTab>,
+    modifier: Modifier = Modifier,
+    presses: List<HudPress>? = null,
+) {
+    if (tabs.isEmpty()) return
+    val style = LocalButtonStyle.current
+    val size = LocalButtonSize.current
+    if (style == ButtonStyle.Segmented) {
+        SegmentStrip(
+            segments = tabs.map { tab ->
+                StripSegment(
+                    tabFace(style, tab.label), true, tab.selected, Tokens.Layout.TAB_WIDTH_DP.dp,
+                    Role.Tab, tab.fullName, tab.onClick,
+                )
+            },
+            modifier = modifier,
+            visual = tabVisualHeight(style, size),
+            cut = chromeCut(size),
+            pad = buttonPaddingH(size),
+            textStyle = buttonTextStyle(style, size),
+            presses = presses,
+        )
+    } else {
+        Row(
+            modifier,
+            horizontalArrangement = Arrangement.spacedBy(Tokens.Layout.TAB_GAP_DP.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            tabs.forEachIndexed { i, tab ->
+                val press = presses?.getOrNull(i) ?: rememberHudPress()
+                HudTab(tab.label, tab.fullName, tab.selected, press = press, onClick = tab.onClick)
+            }
+        }
+    }
+}
+
+/**
+ * One chamfered strip of [options]. Same drawing as a Segmented [HudButtonRow] or [HudTabRow]:
+ * one shared outline, 1dp dividers, square inner corners, cuts only on the outer ends. The
+ * selected segment is filled with the secondary tint (`cyan.deep`); a pressed segment is filled
+ * with the accent; a disabled strip is dashed. [size] defaults to the theme. A lone [HudButton]
+ * in [ButtonStyle.Segmented] is this strip with one segment.
  */
 @Composable
 fun HudSegmentedButtons(
@@ -247,85 +374,96 @@ fun HudSegmentedButtons(
     presses: List<HudPress>? = null,
 ) {
     if (options.isEmpty()) return
-    val t = CybrTheme.tokens
-    val c = t.colors
-    val visual = buttonVisualHeight(size)
-    val cut = chromeCut(size)
-    val pad = buttonPaddingH(size)
-    val type = buttonTextStyle(ButtonStyle.Segmented, size)
-    val frame = if (enabled) c.redDim else c.disabled
-    // The slot is the touch target. The strip itself is [visual] tall, centred, so Compact
-    // shortens the chrome without dropping the 48dp hit area.
+    SegmentStrip(
+        segments = options.mapIndexed { i, option ->
+            StripSegment(option.uppercase(), enabled, enabled && i == selectedIndex, 0.dp, Role.Tab, null) { onSelect(i) }
+        },
+        modifier = modifier,
+        visual = buttonVisualHeight(size),
+        cut = chromeCut(size),
+        pad = buttonPaddingH(size),
+        textStyle = buttonTextStyle(ButtonStyle.Segmented, size),
+        presses = presses,
+    )
+}
+
+private data class StripSegment(
+    val text: String,
+    val enabled: Boolean,
+    val selected: Boolean,
+    val minWidth: Dp,
+    val role: Role,
+    val contentDescription: String?,
+    val onClick: () -> Unit,
+)
+
+/** The shared segmented strip. One outline for the whole row; segments do not draw their own frame. */
+@Composable
+private fun SegmentStrip(
+    segments: List<StripSegment>,
+    modifier: Modifier,
+    visual: Dp,
+    cut: Dp,
+    pad: Dp,
+    textStyle: TextStyle,
+    presses: List<HudPress>?,
+) {
+    val c = CybrTheme.tokens.colors
+    val alive = segments.any { it.enabled }
+    val frame = if (alive) c.redDim else c.disabled
     Box(modifier.heightIn(min = Touch), contentAlignment = Alignment.Center) {
-            Row(
-                Modifier.height(Touch).drawWithContent {
-                    drawContent()
-                    val box = this.size
-                    val ltr = layoutDirection == LayoutDirection.Ltr
-                    val b = Hair.toPx()
-                    val band = visual.toPx()
-                    translate(top = (box.height - band) / 2f) {
-                        val path = polygonPath(opposingChamferOutline(box.width, band, cut.toPx(), -b / 2f, ltr))
-                        drawPath(path, frame, style = Stroke(b, pathEffect = if (enabled) null else dash()))
-                    }
-                },
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                options.forEachIndexed { i, option ->
-                    val own = rememberHudPress()
-                    val press = presses?.getOrNull(i) ?: own
-                    val sel = i == selectedIndex
-                    val l = look(press, enabled, sel, Color.Transparent)
-                    val first = i == 0
-                    val last = i == options.lastIndex
+        Row(
+            Modifier.height(Touch).drawWithContent {
+                drawContent()
+                val box = this.size
+                val ltr = layoutDirection == LayoutDirection.Ltr
+                val b = Hair.toPx()
+                val band = visual.toPx()
+                translate(top = (box.height - band) / 2f) {
+                    val path = polygonPath(opposingChamferOutline(box.width, band, cut.toPx(), -b / 2f, ltr))
+                    drawPath(path, frame, style = Stroke(b, pathEffect = if (alive) null else dash()))
+                }
+            },
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            segments.forEachIndexed { i, segment ->
+                val own = rememberHudPress()
+                val press = presses?.getOrNull(i) ?: own
+                val l = look(press, segment.enabled, segment.selected, Color.Transparent)
+                val place = segmentPlace(i, segments.size)
+                val last = i == segments.lastIndex
+                Box(
+                    Modifier.fillMaxHeight().widthIn(min = segment.minWidth)
+                        .hudPress(press, segment.enabled, role = segment.role, onClick = segment.onClick)
+                        .semantics {
+                            segment.contentDescription?.let { contentDescription = it }
+                            selected = segment.selected
+                        },
+                    contentAlignment = Alignment.Center,
+                ) {
                     Box(
-                        Modifier.fillMaxHeight().hudPress(press, enabled, role = Role.Tab) { onSelect(i) }
-                            .semantics { selected = sel },
+                        Modifier.height(visual).widthIn(min = segment.minWidth).drawWithContent {
+                            val box = this.size
+                            val ltr = layoutDirection == LayoutDirection.Ltr
+                            val shape = polygonPath(segmentOutline(box.width, box.height, cut.toPx(), place, ltr))
+                            if (l.fill.alpha > 0f) drawPath(shape, l.fill)
+                            if (!last) {
+                                val x = if (ltr) box.width - Hair.toPx() / 2 else Hair.toPx() / 2
+                                drawLine(frame, Offset(x, 0f), Offset(x, box.height), Hair.toPx())
+                            }
+                            drawContent()
+                            if (press.focused) drawPath(shape, c.cyanBright, style = Stroke(Tokens.Shape.FOCUS_RING_DP.dp.toPx()))
+                        }.padding(horizontal = pad),
                         contentAlignment = Alignment.Center,
                     ) {
-                        Box(
-                            Modifier.height(visual).drawWithContent {
-                                val box = this.size
-                                val ltr = layoutDirection == LayoutDirection.Ltr
-                                val cutPx = cut.toPx()
-                                val shape = segmentPath(if (first) cutPx else 0f, if (last) cutPx else 0f, ltr)
-                                if (l.glow) {
-                                    Tokens.Glow.STROKES_DP.forEachIndexed { k, o ->
-                                        drawPath(
-                                            polygonPath(opposingChamferOutline(box.width, box.height, 0f, o.dp.toPx(), ltr)),
-                                            c.red.copy(alpha = Tokens.Glow.ALPHA[k]),
-                                            style = Stroke(Hair.toPx() * 2),
-                                        )
-                                    }
-                                }
-                                if (l.fill.alpha > 0f) drawPath(shape, l.fill)
-                                if (!last) {
-                                    val x = if (ltr) box.width - Hair.toPx() / 2 else Hair.toPx() / 2
-                                    drawLine(frame, Offset(x, 0f), Offset(x, box.height), Hair.toPx())
-                                }
-                                drawContent()
-                                if (press.focused) drawPath(shape, c.cyanBright, style = Stroke(Tokens.Shape.FOCUS_RING_DP.dp.toPx()))
-                            }.padding(horizontal = pad),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Text(option.uppercase(), style = type, color = l.label, maxLines = 1, softWrap = false)
-                        }
+                        Text(segment.text, style = textStyle, color = l.label, maxLines = 1, softWrap = false)
                     }
                 }
             }
+        }
     }
 }
 
 private fun DrawScope.dash() = PathEffect.dashPathEffect(
     floatArrayOf(Tokens.Shape.DISABLED_DASH_DP[0].dp.toPx(), Tokens.Shape.DISABLED_DASH_DP[1].dp.toPx()),
 )
-
-/** Segment outline: a rectangle, the top-start cut on the first segment, the bottom-end cut on the last, or both when it is the only one. */
-private fun DrawScope.segmentPath(cutStart: Float, cutEnd: Float, ltr: Boolean) = when {
-    cutStart > 0f && cutEnd > 0f -> polygonPath(opposingChamferOutline(size.width, size.height, cutStart, 0f, ltr))
-    cutStart <= 0f && cutEnd <= 0f -> polygonPath(opposingChamferOutline(size.width, size.height, 0f, 0f, ltr))
-    else -> {
-        val p = opposingChamferOutline(size.width, size.height, maxOf(cutStart, cutEnd), 0f, ltr)
-        polygonPath(squareOneCut(p, size.width, size.height, keepTop = cutStart > 0f, ltr = ltr))
-    }
-}

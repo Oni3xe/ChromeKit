@@ -8,9 +8,11 @@
   target, `HudTab` stays 36dp in a 48dp target. `CybrTheme` / `ChromekitTheme` provide
   `LocalButtonStyle` and `LocalButtonSize`. Terminal is a `> LABEL` mono line over a 1dp underline
   (accent when live, accent fill and dark text when pressed, secondary fill and underline when
-  selected, muted dashed underline when disabled). Segmented is one chamfered strip
-  (`HudSegmentedButtons`, top-start and bottom-end cuts, 1dp dividers); a `HudButton` in that style
-  is a single segment of the same strip. Compact shortens the chrome to 28dp; Terminal and
+  selected, muted dashed underline when disabled). Segmented rows merge: `HudButtonRow` and
+  `HudTabRow` (and `HudSegmentedButtons`, which shares that drawing) are one strip with one
+  outline, 1dp dividers, square inner corners, and 45° cuts only on the outer ends. A `HudButton`
+  outside a row stays a single segment. Classic and Terminal rows stay separate controls.
+  Compact shortens the chrome to 28dp; Terminal and
   Segmented tabs grow to the 40dp button chrome. The slot stays at least the 48dp touch target and
   grows only when the chrome is taller. An app overrides its unstored default without changing the
   kit default, for example `ChromekitTheme(defaultButtonStyle = ButtonStyle.Segmented)` (the
