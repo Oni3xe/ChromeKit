@@ -1,16 +1,16 @@
 # AGENTS.md
 
-Rules for every agent (and human) working on chromekit, the shared UI kit.
+Rules for every agent (and human) working on ChromeKit, the shared UI kit.
 
 ## Hard rules
 - **"Don't break stuff or remove features tho! Just make sure it's written smartly." (Oni3xe)**
-  A chromekit change must not change any consuming app's look or behaviour unless Oni3xe has
+  A ChromeKit change must not change any consuming app's look or behaviour unless Oni3xe has
   greenlit that exact change. Refactors prove "no change" (token diff, generated-file diff, code
   diff, font sha256) in the PR body.
 - Work on feature branches and open pull requests. Never push to `main`, never merge into `main`.
 - Only Chief of Staff merges pull requests and creates release tags (`v1.0`, ...).
 - Never force push (no `--force`, no `--force-with-lease`), never rewrite pushed history, never move
-  or delete a tag. Apps pin chromekit by tag; a moved tag silently changes every app.
+  or delete a tag. Apps pin ChromeKit by tag; a moved tag silently changes every app.
 - Never commit secrets: no PATs, deploy keys, keystores, passwords, tokens or `local.properties`.
 - Pin every GitHub Action to a full commit SHA with a version comment.
 - No network code, telemetry or analytics in the kit; the module adds no Android permissions.

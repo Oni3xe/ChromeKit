@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- The repo is now `Oni3xe/ChromeKit` (was `cybr-chromekit`; GitHub redirects the old URL, so existing
+  submodule pins keep working). New short README; the full reference moved to `docs/GUIDE.md`.
+  The demo compiles the README example (`ReadmeExample.kt`). No code, token or behaviour change.
 - Button style and size (next minor, 1.3.0). `ButtonStyle` (`classic` / `terminal` / `segmented`) and
   `ButtonSize` (`regular` / `compact`) are part of the theme. Kit defaults are Classic and Regular,
   and that combination draws today's controls: `HudButton` stays `[ LABEL ]` at 40dp in a 48dp
@@ -122,7 +125,7 @@
 
 - Tokens version 1.2.0 (`tokens.json`, `chromekit.version`, deprecated `cybrcore.version`); token
   values unchanged. No design-vault doc yet. Apps regenerate their `Tokens.kt` when they bump.
-- Theme system (Oni3xe/cybr-chromekit#4): 11 dark-only themes in `tokens/themes.json` with stable
+- Theme system (Oni3xe/ChromeKit#4): 11 dark-only themes in `tokens/themes.json` with stable
   ids and code names: KATANA · Red (default, identical to the tokens), PHANTOM · Purple,
   EMBER · Orange, ICEBREAKER · Blue, SAKURA · Pink, MATRIX · Green, NEON · Cyan, SODIUM · Amber,
   GHOST · Monochrome (faint cool secondary), NOMAD · Mocha (low contrast), CHOPPER · Noir (deep red
