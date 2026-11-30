@@ -41,6 +41,7 @@ import com.oni3xe.chromekit.HudButton
 import com.oni3xe.chromekit.HudGlitch
 import com.oni3xe.chromekit.HudGlitchHeader
 import com.oni3xe.chromekit.HudGlitchMath
+import com.oni3xe.chromekit.HudGlitchText
 import com.oni3xe.chromekit.HudHeader
 import com.oni3xe.chromekit.LocalHudGlitch
 import com.oni3xe.chromekit.hudGlitchPreview
@@ -186,7 +187,70 @@ class HeaderDividerShotTest {
         assertEquals(1, extra)
         assertEquals(0, g.bursts)
     }
+
+    @Test fun flashFalseLeavesGapsTransparentAndFlashTruePaintsThem() {
+        val g = step(0)
+        rule.setContent {
+            CybrTheme {
+                Column {
+                    HudGlitchText(
+                        "12:00",
+                        style = CybrTheme.tokens.type.header,
+                        color = CybrTheme.tokens.colors.red,
+                        modifier = Modifier.testTag("no-flash").width(200.dp).height(48.dp),
+                        glitch = g,
+                        bands = true,
+                        flash = false,
+                    )
+                    HudGlitchText(
+                        "12:00",
+                        style = CybrTheme.tokens.type.header,
+                        color = CybrTheme.tokens.colors.red,
+                        modifier = Modifier.testTag("flash").width(200.dp).height(48.dp),
+                        glitch = g,
+                        bands = true,
+                        flash = true,
+                    )
+                }
+            }
+        }
+        rule.waitForIdle()
+        val quiet = pixels("no-flash")
+        val loud = pixels("flash")
+        assertEquals(quiet.width, loud.width)
+        assertTrue(glyphAlphas(quiet).any { it > 0 })
+        assertTrue(gapAlphas(quiet).all { it == 0 })
+        assertTrue(gapAlphas(loud).any { it > 0 })
+    }
+
+    private fun pixels(tag: String): Captured {
+        val image = rule.onNodeWithTag(tag).captureToImage()
+        val pixels = IntArray(image.width * image.height)
+        image.readPixels(pixels)
+        return Captured(image.width, image.height, pixels)
+    }
+
+    private fun glyphAlphas(shot: Captured): List<Int> {
+        val out = ArrayList<Int>()
+        val xEnd = shot.width / 4
+        for (y in 0 until shot.height) {
+            for (x in 0 until xEnd) out += alpha(shot, x, y)
+        }
+        return out
+    }
+
+    private fun gapAlphas(shot: Captured): List<Int> {
+        val out = ArrayList<Int>()
+        for (y in 0 until shot.height) {
+            for (x in shot.width - 16 until shot.width) out += alpha(shot, x, y)
+        }
+        return out
+    }
+
+    private fun alpha(shot: Captured, x: Int, y: Int): Int = (shot.pixels[y * shot.width + x] ushr 24) and 0xFF
 }
+
+private class Captured(val width: Int, val height: Int, val pixels: IntArray)
 
 /** cybr-map's header at one pinned step: ghost title, shifted title and status, cyan/red tear, red.deep rule. */
 @Composable

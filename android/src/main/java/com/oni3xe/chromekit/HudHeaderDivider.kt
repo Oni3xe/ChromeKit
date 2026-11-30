@@ -240,12 +240,14 @@ fun Modifier.hudGlitchTear(glitch: HudGlitch?): Modifier = composed {
 }
 
 /**
- * Slices this layout into horizontal bands and shifts each one. A text-coloured flash sits behind
- * each band. No-op at rest. Clip the result ([clipToBounds]) so a shift cannot paint outside.
+ * Slices this layout into horizontal bands and shifts each one. When [flash] is true, a
+ * text-coloured flash sits behind each band. [flash] false keeps the slice and the shift and
+ * skips that rect (the launcher Home clock). No-op at rest. Clip the result ([clipToBounds]) so
+ * a shift cannot paint outside.
  */
-fun Modifier.hudGlitchBands(glitch: HudGlitch?): Modifier = composed {
+fun Modifier.hudGlitchBands(glitch: HudGlitch?, flash: Boolean = true): Modifier = composed {
     if (glitch == null) return@composed this
-    val flash = CybrTheme.tokens.colors.text
+    val flashColor = CybrTheme.tokens.colors.text
     drawWithContent {
         if (!glitch.bursting) {
             drawContent()
@@ -259,7 +261,9 @@ fun Modifier.hudGlitchBands(glitch: HudGlitch?): Modifier = composed {
             val a = 0.08f + 0.22f * glitch.flashes.getOrElse(i) { 0f }
             clipRect(0f, top, size.width, top + bandH) {
                 translate(left = shift) {
-                    drawRect(flash.copy(alpha = a), Offset(-size.width, 0f), Size(size.width * 3f, size.height))
+                    if (flash) {
+                        drawRect(flashColor.copy(alpha = a), Offset(-size.width, 0f), Size(size.width * 3f, size.height))
+                    }
                     this@drawWithContent.drawContent()
                 }
             }
@@ -311,7 +315,8 @@ fun Modifier.hudScanlines(enabled: Boolean = true): Modifier = composed {
 /**
  * Text with the map's RGB split during a burst: a secondary ghost at `-dx * 1.6`, alpha 0.7, and
  * the real text. [bands] true (the launcher clock) also slices this text. A header passes false
- * because [HudGlitchHeader] slices the whole header, including this text.
+ * because [HudGlitchHeader] slices the whole header, including this text. [flash] is passed to
+ * [hudGlitchBands] when [bands] is true; false skips the background-band flash.
  */
 @Composable
 fun HudGlitchText(
@@ -321,9 +326,10 @@ fun HudGlitchText(
     modifier: Modifier = Modifier,
     glitch: HudGlitch? = LocalHudGlitch.current,
     bands: Boolean = true,
+    flash: Boolean = true,
 ) {
     val ghost = hudHeaderGlitchColor(CybrTheme.tokens)
-    val shift = if (bands) modifier.clipToBounds().hudGlitchBands(glitch) else modifier
+    val shift = if (bands) modifier.clipToBounds().hudGlitchBands(glitch, flash) else modifier
     Box(shift) {
         if (glitch != null && glitch.bursting) {
             Text(

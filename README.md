@@ -368,13 +368,14 @@ to the header bounds, so nothing below the line is drawn on. Reduced motion (sys
 scale 0, or `LocalReduceMotion`) keeps the static scanlines and skips the moving line and the burst.
 
 `HudGlitchText` and `Modifier.hudGlitchBands` apply the same slice and secondary split to any
-text. The launcher Home clock can call `hudGlitch.pulse()` from the MUSIC button.
+text. `flash` defaults to true. Pass `flash = false` to keep the slice and the split and skip the
+background-band flash (the launcher Home clock). The clock calls `hudGlitch.pulse()` from the MUSIC button.
 
 ```kotlin
 HudGlitchHeader("// SETTINGS", "READY") {
     // kit buttons in here pulse the header glitch
 }
-HudGlitchText(clock, style, color) // bands = true by default
+HudGlitchText(clock, style, color, flash = false) // bands on, no background flash
 ```
 
 ```kotlin

@@ -31,8 +31,9 @@
   split. The full burst runs only after `HudGlitch.pulse()`, from a kit button or a tap on the
   app name (`HudHeader` title, no ripple, button role): four 40ms steps, horizontal bands shifting
   ±4dp then ±2.5dp, a secondary ghost at `-dx * 1.6` (alpha 0.7) on the text and the line, clipped
-  to the header. `HudGlitchText` / `Modifier.hudGlitchBands` reuse the same burst for other text
-  (the launcher clock). Reduced motion keeps the static scanlines and skips the moving line and
+  to the header. `HudGlitchText` / `Modifier.hudGlitchBands` reuse the same burst for other text.
+  `flash` defaults to true; `flash = false` skips the background-band flash (the launcher Home
+  clock) and keeps the slice and the secondary split. Reduced motion keeps the static scanlines and skips the moving line and
   the burst. No new permission.
 
 - `HudWindow` is MaxDoc-style edge-to-edge: the backdrop fills the whole window (behind
