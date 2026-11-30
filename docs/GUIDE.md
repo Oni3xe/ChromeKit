@@ -29,17 +29,17 @@ Code is MIT (`LICENSE`); the fonts stay under the OFL. Rules for contributors: `
 
 ```sh
 git submodule add https://github.com/Oni3xe/ChromeKit.git chromekit
-git -C chromekit checkout v1.0          # always a tag (or, before the first tag, a reviewed commit)
+git -C chromekit checkout v1.3.0        # always a release tag
 git add .gitmodules chromekit
 ```
 
 Clones then need `git clone --recurse-submodules` or `git submodule update --init`. To move to a
-new kit release: `git -C chromekit fetch --tags && git -C chromekit checkout vX.Y`, regenerate
+new kit release: `git -C chromekit fetch --tags && git -C chromekit checkout v1.3.0` (or the newest tag), regenerate
 (step 3), commit the new pin. Never edit files inside `chromekit/` from an app repo.
 
 ### 2. Pin the tokens version and describe the app in `chromekit.json`
 
-`chromekit.version` (repo root) holds the tokens version the app is on, e.g. `1.1.0`; the generator
+`chromekit.version` (repo root) holds the tokens version the app is on, e.g. `1.2.0` (ChromeKit v1.3.0 still ships tokens 1.2.0); the generator
 refuses tokens of another version. A deprecated fallback still reads `cybrcore.version` if the new
 file is missing. `chromekit.json` (repo root) configures both tools:
 
@@ -356,6 +356,8 @@ alpha, background token) plus a 1.5dp secondary scan line at 55% alpha that swee
 every 9–24s. That line does not shift or split the text. The full burst (band slicing of the
 title, the header background and the divider, a secondary ghost at `-dx * 1.6` with alpha 0.7,
 and a text-coloured flash per band) runs only after a kit button press or a tap on the app name.
+Kit buttons, tabs and segments pulse it; the plain `hudPress` used by rows, list items and scrims
+does not. An app's own button chrome opts in with `Modifier.hudPress(press, pulseGlitch = true) { }`.
 `HudHeader` makes the title a button with no ripple (`role` Button, `onClickLabel` "App name")
 and calls `LocalHudGlitch.current?.pulse()` plus any `onTitleClick` the app already passed.
 `rememberHudGlitch()` runs OniMaps's four 40ms steps for that pulse only. The effect is clipped

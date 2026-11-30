@@ -1,12 +1,15 @@
 #!/usr/bin/env python3
-"""Generate an app's chromekit token files from chromekit's tokens/tokens.json.
+"""Generate an app's ChromeKit token files from ChromeKit's tokens/tokens.json (tokens 1.2.0).
 
-tokens/tokens.json is the approved tokens file, copied unmodified from the design vault.
-Each consuming repo pins the tokens version it is on in its own `chromekit.version` (deprecated
-fallback: `cybrcore.version`); the generator refuses a tokens file of another version or one
-that is not approved.
+tokens/tokens.json holds the design vault's tokens.v1.json values with the version bumped to
+1.2.0 for the theme system; tokens/themes.json holds the kit-owned theme palettes, glass, blur
+style and panel cut, and is validated on every run. The kit release (git tag, e.g. v1.3.0) and the
+tokens version are separate: each consuming repo pins the tokens version in its own
+`chromekit.version` (deprecated fallback: `cybrcore.version`), and the generator refuses a tokens
+file of another version or one that is not approved.
 
-Run from the consuming repo's root (the directory holding chromekit.json):
+Run from the consuming repo's root (the directory holding chromekit.json), with ChromeKit checked
+out as the `chromekit/` submodule:
 
     python3 chromekit/tools/gen_tokens.py          # write the generated files
     python3 chromekit/tools/gen_tokens.py --check  # CI: fail if a generated file differs from its source
@@ -20,10 +23,13 @@ chromekit.json, "tokens" section (paths relative to the repo root):
       "package": "com.example.app.chromekit",                             # required
       "colorType": "long",      # "long" (ARGB Long, Compose apps) or "int" (ARGB Int, Views apps)
       "hex": false,             # also emit Tokens.Hex (colours as "#RRGGBB" strings)
-      "xml": null,              # or a res/values path: cybr_* <color> and <dimen> resources (e.g. chromekit_tokens.xml)
-      "themes": null,           # or a Kotlin path: the theme palettes from tokens/themes.json (chromekit only)
+      "xml": null,              # or a res/values path (e.g. chromekit_tokens.xml): <color> and <dimen>
+                                #   resources, still named cybr_* so existing layouts keep compiling
+      "themes": null,           # or a Kotlin path: theme palettes, glass, blur style and panel cut
+                                #   from tokens/themes.json (ChromeKit's own Themes.kt only)
       "exceptions": null        # or {"from": "cybr-map", "prefix": "map.", "object": "MapException",
                                 #      "doc": "..."}: an app's named exceptions from tokens.json
+                                #   ("from" is the app's key in tokens.json, e.g. OniMaps = cybr-map)
     }
 """
 import argparse

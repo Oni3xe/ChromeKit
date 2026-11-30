@@ -167,7 +167,7 @@ internal fun TerminalControl(
     val l = if (enabled && !selected && press.phase == PressPhase.Normal) base.copy(frame = c.red) else base
     Box(
         modifier.heightIn(min = layoutHeight).widthIn(min = minWidth)
-            .hudPress(press, enabled, role = role, onClick = onClick)
+            .hudPress(press, enabled, role = role, pulseGlitch = true, onClick = onClick)
             .semantics {
                 if (contentDescription != null) this.contentDescription = contentDescription
                 this.selected = selected
@@ -217,7 +217,7 @@ internal fun SegmentControl(
     val l = look(press, enabled, selected, fill)
     Box(
         modifier.heightIn(min = layoutHeight).widthIn(min = minWidth)
-            .hudPress(press, enabled, role = role, onClick = onClick)
+            .hudPress(press, enabled, role = role, pulseGlitch = true, onClick = onClick)
             .semantics {
                 if (contentDescription != null) this.contentDescription = contentDescription
                 this.selected = selected
@@ -434,7 +434,7 @@ private fun SegmentStrip(
                 val last = i == segments.lastIndex
                 Box(
                     Modifier.fillMaxHeight().widthIn(min = segment.minWidth)
-                        .hudPress(press, segment.enabled, role = segment.role, onClick = segment.onClick)
+                        .hudPress(press, segment.enabled, role = segment.role, pulseGlitch = true, onClick = segment.onClick)
                         .semantics {
                             segment.contentDescription?.let { contentDescription = it }
                             selected = segment.selected
