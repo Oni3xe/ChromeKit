@@ -203,11 +203,26 @@ fun rememberHudPress(): HudPress = remember { HudPress() }
  * press-down even for a quick tap, then steps off: 30ms Decay (red.deep fill), then Normal (the
  * phosphor step-off, skipped under reduce motion). The latch is driven by the interaction stream, not
  * collectIsPressedAsState(), so quick or delayed presses in scrolling containers still show.
+ * This form never pulses the header glitch, so rows, list items and scrims stay quiet. Kit buttons
+ * use the overload with `pulseGlitch = true`.
  */
 fun Modifier.hudPress(
     press: HudPress,
     enabled: Boolean = true,
     role: Role? = Role.Button,
+    onClick: () -> Unit,
+): Modifier = hudPress(press, enabled, role, pulseGlitch = false, onClick = onClick)
+
+/**
+ * [hudPress] that can also pulse [LocalHudGlitch]. [pulseGlitch] true is for real buttons (kit
+ * buttons, tabs and segments, or an app's own button chrome): the header burst fires on their
+ * press. Rows, list items and scrims keep the plain form.
+ */
+fun Modifier.hudPress(
+    press: HudPress,
+    enabled: Boolean = true,
+    role: Role? = Role.Button,
+    pulseGlitch: Boolean,
     onClick: () -> Unit,
 ): Modifier = composed {
     val source = remember { MutableInteractionSource() }
@@ -242,7 +257,7 @@ fun Modifier.hudPress(
         }
     }
     if (!enabled && press.phase != PressPhase.Normal) SideEffect { press.phase = PressPhase.Normal }
-    val glitch = LocalHudGlitch.current
+    val glitch = if (pulseGlitch) LocalHudGlitch.current else null
     clickable(interactionSource = source, indication = null, enabled = enabled, role = role, onClick = {
         glitch?.pulse()
         onClick()
@@ -346,7 +361,7 @@ private fun HudButtonClassic(
     val type = if (regular) t.type.label else buttonTextStyle(ButtonStyle.Classic, size)
     Box(
         modifier.heightIn(min = Tokens.Layout.BUTTON_TOUCH_HEIGHT_DP.dp).widthIn(min = minWidth)
-            .hudPress(press, enabled, onClick = onClick)
+            .hudPress(press, enabled, pulseGlitch = true, onClick = onClick)
             .then(if (contentDescription != null) Modifier.semantics { this.contentDescription = contentDescription } else Modifier),
         contentAlignment = Alignment.Center,
     ) {
@@ -610,7 +625,7 @@ private fun HudTabClassic(
     val chrome = if (regular) Modifier.height(visual) else Modifier.heightIn(min = visual)
     Box(
         modifier.heightIn(min = tabLayoutHeight(ButtonStyle.Classic, size)).widthIn(min = Tokens.Layout.TAB_WIDTH_DP.dp)
-            .hudPress(press, role = Role.Tab, onClick = onClick).semantics { contentDescription = fullName },
+            .hudPress(press, role = Role.Tab, pulseGlitch = true, onClick = onClick).semantics { contentDescription = fullName },
         contentAlignment = Alignment.Center,
     ) {
         Box(

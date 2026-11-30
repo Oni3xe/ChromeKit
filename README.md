@@ -33,7 +33,7 @@ as a Gradle module:
 
 ```sh
 git submodule add https://github.com/Oni3xe/ChromeKit.git chromekit
-git -C chromekit checkout v1.2          # always pin a release tag
+git -C chromekit checkout v1.3.0        # always pin a release tag
 ```
 
 `settings.gradle.kts`:
@@ -86,7 +86,7 @@ so it stays in sync with the API.
 | `HudWindow`, `hudScreenFrame`, `hudPanel` | The chamfered screen frame and panels. | `Hud.kt` |
 | `HudHeader`, `HudHeaderDivider` | Title + status row, and the 1dp line under it. | `Hud.kt`, `HudHeaderDivider.kt` |
 | `HudGlitchHeader`, `HudGlitchText` | Header with scanlines and a short glitch burst (sliced bands, RGB split) when a kit button is pressed or the title is tapped. | `HudHeaderDivider.kt` |
-| `HudGlitch`, `LocalHudGlitch` | The glitch's state. Kit buttons call `LocalHudGlitch.current?.pulse()`; you can too. | `HudHeaderDivider.kt` |
+| `HudGlitch`, `LocalHudGlitch` | The glitch's state. Kit buttons pulse it; plain `hudPress` rows don't. Your own buttons opt in with `hudPress(press, pulseGlitch = true)`. | `HudHeaderDivider.kt` |
 | `LocalReduceMotion` | Reduced motion (or system animations off) keeps only the static scanlines. | `Hud.kt` |
 | `tokens/`, `tools/gen_tokens.py` | The design values and the generator that writes each app's `Tokens.kt`. | repo root |
 

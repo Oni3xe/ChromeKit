@@ -1,7 +1,17 @@
 # Changelog
 
-## Unreleased
+## v1.3.0 (tokens 1.2.0, tag `v1.3.0`, 2026-11-30)
 
+Button styles, the header divider and glitch, and the ChromeKit rename. Tokens are unchanged, so
+apps keep `chromekit.version` at `1.2.0`; bump the submodule pin only.
+
+- Only real buttons pulse the header glitch. `HudButton`, `HudTab`, the Terminal and Segmented
+  controls and the segments of `HudButtonRow` / `HudTabRow` / `HudSegmentedButtons` pulse
+  `LocalHudGlitch`, and so does the header-title tap. The plain `Modifier.hudPress(press, enabled,
+  role, onClick)` no longer pulses, so rows, list items, scrims, `[ ... ]` menu rows and the
+  Customization toggle and theme rows stay quiet. An app's own button chrome opts in with the new
+  overload `hudPress(press, enabled, role, pulseGlitch = true, onClick)`. Existing calls compile
+  unchanged; press latch, haptic and semantics are identical.
 - The repo is now `Oni3xe/ChromeKit` (was `cybr-chromekit`; GitHub redirects the old URL, so existing
   submodule pins keep working). New short README; the full reference moved to `docs/GUIDE.md`.
   The demo compiles the README example (`ReadmeExample.kt`). No code, token or behaviour change.
