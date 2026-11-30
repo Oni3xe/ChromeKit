@@ -25,10 +25,15 @@
   `useButtonSize` hold the local choice and break away from the launcher the same way glass does.
 - `demo/`: a small gallery of the three styles at both sizes (buttons, states, tab bars) and
   Roborazzi shots under `docs/buttons/`. Apps do not include it.
-- `HudHeaderDivider`: the rule under a header, from cybr-map `ui/Fx.kt` (scanlines every 3dp at
-  22% alpha, glitch burst of four 40ms steps every 9-24s, 1.5dp tear). The line is `hudFrameColor`
-  (the `hudPanel` / `hudScreenFrame` stroke) in every theme. The tear is the secondary colour
-  (`cyan`). Reduced motion (system animator scale 0) draws the line only. No new permission.
+- `HudHeaderDivider` is only the header's bottom border: a straight 1dp line in `hudFrameColor`.
+  `HudGlitchHeader` keeps two layers above that line. Idle is always on: static scanlines plus a
+  1.5dp secondary scan line (alpha 0.55) that sweeps the header every 9–24s and does not shift or
+  split. The full burst runs only after `HudGlitch.pulse()`, from a kit button or a tap on the
+  app name (`HudHeader` title, no ripple, button role): four 40ms steps, horizontal bands shifting
+  ±4dp then ±2.5dp, a secondary ghost at `-dx * 1.6` (alpha 0.7) on the text and the line, clipped
+  to the header. `HudGlitchText` / `Modifier.hudGlitchBands` reuse the same burst for other text
+  (the launcher clock). Reduced motion keeps the static scanlines and skips the moving line and
+  the burst. No new permission.
 
 - `HudWindow` is MaxDoc-style edge-to-edge: the backdrop fills the whole window (behind
   transparent status and navigation bars); the chamfered `hudScreenFrame` sits inset over it.

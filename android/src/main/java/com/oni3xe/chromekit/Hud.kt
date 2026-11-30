@@ -242,7 +242,11 @@ fun Modifier.hudPress(
         }
     }
     if (!enabled && press.phase != PressPhase.Normal) SideEffect { press.phase = PressPhase.Normal }
-    clickable(interactionSource = source, indication = null, enabled = enabled, role = role, onClick = onClick)
+    val glitch = LocalHudGlitch.current
+    clickable(interactionSource = source, indication = null, enabled = enabled, role = role, onClick = {
+        glitch?.pulse()
+        onClick()
+    })
 }
 
 /** Colours of one control in its current state (state precedence: disabled > pressed > selected > normal). */
@@ -505,17 +509,43 @@ private fun MenuRow(a: HudAction, onClick: () -> Unit) {
     }
 }
 
-/** App header: 48dp, `// APPNAME` slot on the start, status slot (cyan caps) on the end, red.deep rule under it. */
+/**
+ * App header: 48dp, `// APPNAME` slot on the start, status slot (cyan caps) on the end, red.deep rule
+ * under it. [rule] false omits that rule so [HudGlitchHeader] can use [HudHeaderDivider] (the frame
+ * colour) as the bottom border instead. Default true keeps today's header. The title is a button
+ * with no ripple: it pulses [LocalHudGlitch] when one is set, then runs [onTitleClick].
+ */
 @Composable
-fun HudHeader(modifier: Modifier = Modifier, title: @Composable RowScope.() -> Unit, status: @Composable RowScope.() -> Unit) {
+fun HudHeader(
+    modifier: Modifier = Modifier,
+    rule: Boolean = true,
+    onTitleClick: (() -> Unit)? = null,
+    title: @Composable RowScope.() -> Unit,
+    status: @Composable RowScope.() -> Unit,
+) {
     val t = CybrTheme.tokens
+    val glitch = LocalHudGlitch.current
+    val titleSource = remember { MutableInteractionSource() }
     Column(modifier.fillMaxWidth()) {
         Row(
             Modifier.fillMaxWidth().heightIn(min = Tokens.Layout.HEADER_HEIGHT_DP.dp).padding(horizontal = t.spacing.gutter),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(t.spacing.l),
         ) {
-            title()
+            Box(
+                Modifier.clickable(
+                    interactionSource = titleSource,
+                    indication = null,
+                    role = Role.Button,
+                    onClickLabel = "App name",
+                    onClick = {
+                        glitch?.pulse()
+                        onTitleClick?.invoke()
+                    },
+                ),
+            ) {
+                Row { title() }
+            }
             Row(
                 Modifier.weight(1f),
                 horizontalArrangement = Arrangement.spacedBy(t.spacing.l, Alignment.End),
@@ -523,7 +553,7 @@ fun HudHeader(modifier: Modifier = Modifier, title: @Composable RowScope.() -> U
                 content = status,
             )
         }
-        HudRule()
+        if (rule) HudRule()
     }
 }
 

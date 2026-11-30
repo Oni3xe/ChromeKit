@@ -134,7 +134,7 @@ What the module provides:
   - the press modifier (`hudPress`, `HudPress`, `PressPhase`): 140 ms latch, step-off, `KEYBOARD_TAP` haptic, glow drawn as strokes;
   - `HudButton`, `HudTab`, `HudActionBar` with the `[ ... ]` menu (`HudMenuHost`, `HudMenuState`);
   - `HudButtonRow`, `HudTabRow` and `HudSegmentedButtons`: Segmented merges a row into one strip; Classic and Terminal stay separate controls (`HudButtons.kt`);
-  - `HudHeaderDivider`: the animated rule under a header (scanlines and glitch tear);
+  - `HudHeaderDivider` (1dp frame line) and `HudGlitchHeader` / `HudGlitchText` (scanlines and a press-triggered band glitch);
   - `HudHeader`, `hudScreenFrame`, `HudWindow`, `hudPanel`, `HudRule`, `HudTextField` (block cursor), `HudProgress`, `HudEmptyState`;
   - `ChamferShape`, `LocalReduceMotion` and `systemReduceMotion`.
 - `theme/CybrTheme.kt` (`com.oni3xe.chromekit.theme`): `CybrTheme`, `CybrTokens` and its colours, type, spacing and shapes, `ChromekitTokens` (deprecated alias: `CybrcoreTokens`), `Rajdhani`, `JetBrainsMono`, `LocalButtonStyle`, `LocalButtonSize`.
@@ -349,22 +349,32 @@ The selected segment is filled with the secondary tint, a pressed segment is fil
 accent, and a disabled strip is dashed. A `HudButton` that is not inside `HudButtonRow` stays a
 single segment, with both cuts.
 
-### Header divider
+### Header divider and glitch
 
-`HudHeaderDivider` is the rule under a top bar, from cybr-map's header (`ui/Fx.kt` scanlines and
-tear, and the 1dp rule `HudHeader` draws). The line is the frame colour (`hudFrameColor`: red.dim,
-or the primary when Shadow is on — the same stroke as `hudPanel` and `hudScreenFrame`). Scanlines
-are a 1px background line every 3dp at 22% alpha. Every 9-24s, and when `pulse()` is called, a
-four-step 160ms burst (40ms each) draws the tear in the secondary colour (`cyan`): full width at
-55% alpha, then a 50%-wide ghost at 35% alpha starting at 15% of the width. Odd steps hide the
-tear. The sideways shift is the map's (±4dp on the first step, ±2.5dp after) and is on
-`HudHeaderGlitch.dx`. Reduced motion defaults to the system animator scale at 0 and draws only the
-line, which is what cybr-map does when that scale is 0. The default band is the 48dp header
-chrome, with the 1dp line on the bottom edge.
+`HudHeaderDivider` is the header's bottom border: a straight 1dp line, full width, in
+`hudFrameColor` (the `hudPanel` / `hudScreenFrame` stroke). It does not animate and it has no
+band under it.
+
+`HudGlitchHeader(title, status) { content }` draws that line under the title row. Two layers sit
+above it and nowhere else. The idle layer is always on: static scanlines (1px every 3dp, 22%
+alpha, background token) plus a 1.5dp secondary scan line at 55% alpha that sweeps the header
+every 9–24s. That line does not shift or split the text. The full burst (band slicing of the
+title, the header background and the divider, a secondary ghost at `-dx * 1.6` with alpha 0.7,
+and a text-coloured flash per band) runs only after a kit button press or a tap on the app name.
+`HudHeader` makes the title a button with no ripple (`role` Button, `onClickLabel` "App name")
+and calls `LocalHudGlitch.current?.pulse()` plus any `onTitleClick` the app already passed.
+`rememberHudGlitch()` runs cybr-map's four 40ms steps for that pulse only. The effect is clipped
+to the header bounds, so nothing below the line is drawn on. Reduced motion (system animator
+scale 0, or `LocalReduceMotion`) keeps the static scanlines and skips the moving line and the burst.
+
+`HudGlitchText` and `Modifier.hudGlitchBands` apply the same slice and secondary split to any
+text. The launcher Home clock can call `hudGlitch.pulse()` from the MUSIC button.
 
 ```kotlin
-HudHeader(title = { Text("// APP") }, status = { Text("READY") })
-HudHeaderDivider()
+HudGlitchHeader("// SETTINGS", "READY") {
+    // kit buttons in here pulse the header glitch
+}
+HudGlitchText(clock, style, color) // bands = true by default
 ```
 
 ```kotlin
