@@ -186,14 +186,33 @@ val CybrcoreTokens = ChromekitTokens
 
 val LocalCybrTokens = staticCompositionLocalOf { ChromekitTokens }
 
+/** Button chrome for this subtree. [CybrTheme] provides it; the kit default is [ButtonStyle.Classic]. */
+val LocalButtonStyle = staticCompositionLocalOf { ButtonStyle.Classic }
+
+/** Button and tab chrome size for this subtree. The kit default is [ButtonSize.Regular]. */
+val LocalButtonSize = staticCompositionLocalOf { ButtonSize.Regular }
+
 object CybrTheme {
     val tokens: CybrTokens
         @Composable @ReadOnlyComposable get() = LocalCybrTokens.current
+    val buttonStyle: ButtonStyle
+        @Composable @ReadOnlyComposable get() = LocalButtonStyle.current
+    val buttonSize: ButtonSize
+        @Composable @ReadOnlyComposable get() = LocalButtonSize.current
 }
 
-/** Provides tokens and maps them onto Material 3 with every shape size set to the sharp default. */
+/**
+ * Provides tokens and maps them onto Material 3 with every shape size set to the sharp default.
+ * [buttonStyle] and [buttonSize] default to whatever is already provided, so a nested `CybrTheme(tokens)`
+ * keeps the outer choice; with no outer theme that is Classic and Regular.
+ */
 @Composable
-fun CybrTheme(tokens: CybrTokens = ChromekitTokens, content: @Composable () -> Unit) {
+fun CybrTheme(
+    tokens: CybrTokens = ChromekitTokens,
+    buttonStyle: ButtonStyle = LocalButtonStyle.current,
+    buttonSize: ButtonSize = LocalButtonSize.current,
+    content: @Composable () -> Unit,
+) {
     val c = tokens.colors
     val scheme = darkColorScheme(
         primary = c.red, onPrimary = c.bg,
@@ -213,7 +232,11 @@ fun CybrTheme(tokens: CybrTokens = ChromekitTokens, content: @Composable () -> U
         labelMedium = t.labelMedium.copy(fontFamily = f), labelSmall = t.labelSmall.copy(fontFamily = f),
         titleMedium = t.titleMedium.copy(fontFamily = f), titleSmall = t.titleSmall.copy(fontFamily = f),
     )
-    CompositionLocalProvider(LocalCybrTokens provides tokens) {
+    CompositionLocalProvider(
+        LocalCybrTokens provides tokens,
+        LocalButtonStyle provides buttonStyle,
+        LocalButtonSize provides buttonSize,
+    ) {
         MaterialTheme(colorScheme = scheme, shapes = shapes, typography = type, content = content)
     }
 }

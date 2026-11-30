@@ -27,11 +27,23 @@ class SharedPreferencesThemePrefs(private val prefs: SharedPreferences) : ThemeP
 /**
  * Persisted theme choices. [localThemeId] is this app's own theme; [followLauncher] (default on)
  * uses the trusted launcher's shared theme when there is one; [shareToAllApps] (default off) is the
- * launcher's "Apply this theme to all cybr apps" checkbox (shares theme, glass, Shadow and wallpaper);
+ * launcher's "Apply this theme to all cybr apps" checkbox (shares theme, glass, Shadow, wallpaper
+ * and the button style and size);
  * [glass] and [shadow] (both default off) are independent toggles layered on whichever theme is
  * active. Unknown stored ids read as the default.
+ *
+ * [defaultButtonStyle] and [defaultButtonSize] apply only when that key has never been stored.
+ * The kit-wide fallback is Classic and Regular; an app (the launcher) may set another unstored
+ * default. A stored id always wins, and an unknown stored id is the kit fallback
+ * ([ButtonStyle.fromId] / [ButtonSize.fromId]), not the app default.
  */
-class ThemeSettings(private val prefs: ThemePrefs) {
+class ThemeSettings(
+    private val prefs: ThemePrefs,
+    appDefaultStyle: ButtonStyle = ButtonStyle.Classic,
+    appDefaultSize: ButtonSize = ButtonSize.Regular,
+) {
+    var defaultButtonStyle: ButtonStyle = appDefaultStyle
+    var defaultButtonSize: ButtonSize = appDefaultSize
     var localThemeId: String
         get() = ChromekitThemes.byId(prefs.getString(KEY_THEME)).id
         set(value) = prefs.put(KEY_THEME, ChromekitThemes.byId(value).id)
@@ -57,6 +69,22 @@ class ThemeSettings(private val prefs: ThemePrefs) {
         get() = com.oni3xe.chromekit.views.BlurStyle.parse(prefs.getString(KEY_BLUR))
         set(value) = prefs.put(KEY_BLUR, value.value)
 
+    /** This app's button style. Absent key = [defaultButtonStyle]; unknown id = [ButtonStyle.Classic]. */
+    var buttonStyle: ButtonStyle
+        get() = when (val raw = prefs.getString(KEY_BUTTON_STYLE)) {
+            null -> defaultButtonStyle
+            else -> ButtonStyle.fromId(raw)
+        }
+        set(value) = prefs.put(KEY_BUTTON_STYLE, value.id)
+
+    /** This app's button size. Absent key = [defaultButtonSize]; unknown id = [ButtonSize.Regular]. */
+    var buttonSize: ButtonSize
+        get() = when (val raw = prefs.getString(KEY_BUTTON_SIZE)) {
+            null -> defaultButtonSize
+            else -> ButtonSize.fromId(raw)
+        }
+        set(value) = prefs.put(KEY_BUTTON_SIZE, value.id)
+
     companion object {
         const val KEY_THEME = "theme_id"
         const val KEY_FOLLOW = "follow_launcher"
@@ -64,14 +92,16 @@ class ThemeSettings(private val prefs: ThemePrefs) {
         const val KEY_GLASS = "glass"
         const val KEY_SHADOW = "shadow"
         const val KEY_BLUR = "blur_style"
+        const val KEY_BUTTON_STYLE = "button_style"
+        const val KEY_BUTTON_SIZE = "button_size"
     }
 }
 
 enum class ThemeSource { Local, Launcher }
 
 /**
- * The active look: theme, the glass and Shadow toggles, and (only when following the launcher) the
- * launcher's validated wallpaper reference.
+ * The active look: theme, the glass and Shadow toggles, the button style and size, and (only when
+ * following the launcher) the launcher's validated wallpaper reference.
  */
 data class ResolvedTheme(
     val theme: ChromekitThemeInfo,
@@ -82,13 +112,16 @@ data class ResolvedTheme(
     /** The background mode: the launcher's while following it, else [BackgroundMode.DEFAULT]. */
     val background: BackgroundMode = BackgroundMode.DEFAULT,
     val blurStyle: com.oni3xe.chromekit.views.BlurStyle = com.oni3xe.chromekit.views.BlurStyle.DEFAULT,
+    val buttonStyle: ButtonStyle = ButtonStyle.Classic,
+    val buttonSize: ButtonSize = ButtonSize.Regular,
 ) {
     val tokens: CybrTokens get() = theme.tokens(glass, shadow, blurStyle)
 }
 
 /**
- * Picks the active look. The launcher's [shared] look (theme + glass + Shadow + wallpaper) wins only
- * when this app follows the launcher and it came from a trusted launcher; otherwise the local choice.
+ * Picks the active look. The launcher's [shared] look (theme + glass + Shadow + wallpaper + button
+ * style and size) wins only when this app follows the launcher and it came from a trusted launcher;
+ * otherwise the local choice.
  */
 fun resolveTheme(
     localThemeId: String?,
@@ -97,10 +130,13 @@ fun resolveTheme(
     localGlass: Boolean = false,
     localShadow: Boolean = false,
     localBlurStyle: com.oni3xe.chromekit.views.BlurStyle = com.oni3xe.chromekit.views.BlurStyle.DEFAULT,
+    localButtonStyle: ButtonStyle = ButtonStyle.Classic,
+    localButtonSize: ButtonSize = ButtonSize.Regular,
 ): ResolvedTheme =
     if (followLauncher && shared != null) {
         ResolvedTheme(ChromekitThemes.byId(shared.themeId), ThemeSource.Launcher, shared.glass, shared.shadow,
-            shared.wallpaperUri, shared.background, shared.blurStyle)
+            shared.wallpaperUri, shared.background, shared.blurStyle, shared.buttonStyle, shared.buttonSize)
     } else {
-        ResolvedTheme(ChromekitThemes.byId(localThemeId), ThemeSource.Local, localGlass, localShadow, blurStyle = localBlurStyle)
+        ResolvedTheme(ChromekitThemes.byId(localThemeId), ThemeSource.Local, localGlass, localShadow,
+            blurStyle = localBlurStyle, buttonStyle = localButtonStyle, buttonSize = localButtonSize)
     }

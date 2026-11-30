@@ -34,19 +34,29 @@ class ChromekitThemeState internal constructor(
     var localShadow by mutableStateOf(settings.shadow); private set
     /** This app's own glass blur style (the launcher's applies while following it). */
     var localBlurStyle by mutableStateOf(settings.blurStyle); private set
+    /** This app's own button style and size (the launcher's apply while following it). */
+    var localButtonStyle by mutableStateOf(settings.buttonStyle); private set
+    var localButtonSize by mutableStateOf(settings.buttonSize); private set
 
-    /** The trusted launcher's shared look (theme, glass, Shadow, wallpaper), or null. */
+    /** The trusted launcher's shared look (theme, glass, Shadow, wallpaper, button style and size), or null. */
     var shared by mutableStateOf<SharedTheme?>(null); private set
 
     /** True in the launcher itself: it shares its theme instead of following one. */
     val isLauncher: Boolean get() = client == null
 
-    val resolved: ResolvedTheme get() = resolveTheme(localThemeId, followLauncher && !isLauncher, shared, localGlass, localShadow, localBlurStyle)
+    val resolved: ResolvedTheme get() = resolveTheme(
+        localThemeId, followLauncher && !isLauncher, shared, localGlass, localShadow, localBlurStyle,
+        localButtonStyle, localButtonSize,
+    )
     val active: ChromekitThemeInfo get() = resolved.theme
     val glass: Boolean get() = resolved.glass
     val shadow: Boolean get() = resolved.shadow
     /** The glass blur style in use (the launcher's while following it). */
     val blurStyle: com.oni3xe.chromekit.views.BlurStyle get() = resolved.blurStyle
+    /** The button style in use (the launcher's while following it). */
+    val buttonStyle: ButtonStyle get() = resolved.buttonStyle
+    /** The button size in use (the launcher's while following it). */
+    val buttonSize: ButtonSize get() = resolved.buttonSize
     /**
      * The background in use: the launcher's mode while following it (NONE black, THEME the theme
      * bg, DEFAULT the theme wallpaper, IMPORT [wallpaperUri]), else [BackgroundMode.DEFAULT].
@@ -97,6 +107,34 @@ class ChromekitThemeState internal constructor(
         if (isLauncher) notifyShared()
     }
 
+    /** Picks this app's button style; breaks away from the launcher like [useGlass]. */
+    fun useButtonStyle(style: ButtonStyle) {
+        if (followingLauncher) { keepLauncherLook(); useLauncherTheme(false) }
+        settings.buttonStyle = style
+        localButtonStyle = style
+        if (isLauncher) notifyShared()
+    }
+
+    /** Picks this app's button size; breaks away from the launcher like [useGlass]. */
+    fun useButtonSize(size: ButtonSize) {
+        if (followingLauncher) { keepLauncherLook(); useLauncherTheme(false) }
+        settings.buttonSize = size
+        localButtonSize = size
+        if (isLauncher) notifyShared()
+    }
+
+    /**
+     * A later [get] may name a non-default style or size. It applies only while that key is still
+     * unstored, and a call that passes the kit default does not clear a non-default already noted.
+     * A stored choice is left alone.
+     */
+    internal fun noteAppDefault(style: ButtonStyle, size: ButtonSize) {
+        if (style != ButtonStyle.Classic) settings.defaultButtonStyle = style
+        if (size != ButtonSize.Regular) settings.defaultButtonSize = size
+        localButtonStyle = settings.buttonStyle
+        localButtonSize = settings.buttonSize
+    }
+
     /** Copies the launcher's current look into the local settings before breaking away, so only the toggled value changes. */
     private fun keepLauncherLook() {
         val r = resolved
@@ -104,6 +142,8 @@ class ChromekitThemeState internal constructor(
         settings.glass = r.glass; localGlass = r.glass
         settings.shadow = r.shadow; localShadow = r.shadow
         settings.blurStyle = r.blurStyle; localBlurStyle = r.blurStyle
+        settings.buttonStyle = r.buttonStyle; localButtonStyle = r.buttonStyle
+        settings.buttonSize = r.buttonSize; localButtonSize = r.buttonSize
     }
 
     /** The active token set, glass and Shadow applied when on. */
@@ -162,8 +202,17 @@ class ChromekitThemeState internal constructor(
          * debug builds then also trust a launcher signed with the box debug key
          * ([LAUNCHER_DEBUG_CERT_SHA256]); release builds only the release pin. Once any call passes
          * true the state keeps trusting the debug key; false never downgrades it.
+         *
+         * [defaultButtonStyle] and [defaultButtonSize] are the unstored local choice (kit default
+         * Classic and Regular). The launcher passes [ButtonStyle.Segmented] for itself. A non-default
+         * sticks if a later call passes the kit default; a stored id always wins.
          */
-        fun get(context: Context, allowDebug: Boolean = false): ChromekitThemeState = synchronized(this) {
+        fun get(
+            context: Context,
+            allowDebug: Boolean = false,
+            defaultButtonStyle: ButtonStyle = ButtonStyle.Classic,
+            defaultButtonSize: ButtonSize = ButtonSize.Regular,
+        ): ChromekitThemeState = synchronized(this) {
             val app = context.applicationContext
             val isLauncher = app.packageName == LauncherThemeContract.LAUNCHER_PACKAGE
             val upgrade = allowDebug && !debugAllowed
@@ -171,21 +220,33 @@ class ChromekitThemeState internal constructor(
             val current = instance
             if (current != null) {
                 if (upgrade && !isLauncher) { current.client = LauncherThemeClient(app, allowDebug = true); current.refresh() }
+                current.noteAppDefault(defaultButtonStyle, defaultButtonSize)
                 return current
             }
             ChromekitThemeState(
-                ThemeSettings(SharedPreferencesThemePrefs.of(app)),
+                ThemeSettings(SharedPreferencesThemePrefs.of(app), defaultButtonStyle, defaultButtonSize),
                 if (isLauncher) null else LauncherThemeClient(app, allowDebug = debugAllowed),
             ) { runCatching { app.contentResolver.notifyChange(LauncherThemeContract.URI, null) } }.also { instance = it }
         }
     }
 }
 
-/** [ChromekitThemeState.get] for Compose; pass [allowDebug] = `BuildConfig.DEBUG`. */
+/**
+ * [ChromekitThemeState.get] for Compose; pass [allowDebug] = `BuildConfig.DEBUG`.
+ * [defaultButtonStyle] and [defaultButtonSize] are this app's unstored defaults (the launcher passes
+ * [ButtonStyle.Segmented]). The kit-wide default stays Classic and Regular. A stored choice wins,
+ * and a later call that passes the kit default does not clear a non-default already noted.
+ */
 @Composable
-fun rememberChromekitThemeState(allowDebug: Boolean = false): ChromekitThemeState {
+fun rememberChromekitThemeState(
+    allowDebug: Boolean = false,
+    defaultButtonStyle: ButtonStyle = ButtonStyle.Classic,
+    defaultButtonSize: ButtonSize = ButtonSize.Regular,
+): ChromekitThemeState {
     val context = LocalContext.current
-    return remember(allowDebug) { ChromekitThemeState.get(context, allowDebug) }
+    return remember(allowDebug, defaultButtonStyle, defaultButtonSize) {
+        ChromekitThemeState.get(context, allowDebug, defaultButtonStyle, defaultButtonSize)
+    }
 }
 
 /**
@@ -199,5 +260,21 @@ fun ChromekitTheme(state: ChromekitThemeState = rememberChromekitThemeState(), c
         state.start(context)
         onDispose { state.stop(context) }
     }
-    CybrTheme(tokens = state.tokens, content = content)
+    CybrTheme(tokens = state.tokens, buttonStyle = state.buttonStyle, buttonSize = state.buttonSize, content = content)
+}
+
+/**
+ * [ChromekitTheme] whose unstored button default is not the kit default. The launcher uses
+ * `ChromekitTheme(defaultButtonStyle = ButtonStyle.Segmented) { }`. Call this (or [ChromekitThemeState.get]
+ * with the same arguments) before any other `get` if you can; a later call still applies a non-default
+ * while the choice is unstored.
+ */
+@Composable
+fun ChromekitTheme(
+    defaultButtonStyle: ButtonStyle,
+    defaultButtonSize: ButtonSize = ButtonSize.Regular,
+    allowDebug: Boolean = false,
+    content: @Composable () -> Unit,
+) {
+    ChromekitTheme(rememberChromekitThemeState(allowDebug, defaultButtonStyle, defaultButtonSize), content)
 }

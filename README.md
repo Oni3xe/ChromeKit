@@ -12,7 +12,9 @@ standard checker, fonts, the Compose HUD components and a reusable CI check. App
 | `tools/render_palette_preview.py` | renders regular and glass preview PNGs and a Markdown table of the palettes (Pillow, no build) |
 | `tools/check_standard.py` | UI standard checker, `compose` and `views` profiles |
 | `fonts/` | Rajdhani and JetBrains Mono, hinting removed, SIL OFL 1.1 (see `fonts/README.md`) |
-| `android/` | the `:chromekit` Android library (Compose): `Hud.kt`, `theme/CybrTheme.kt`, generated `Tokens.kt`, fonts |
+| `demo/` | button-style gallery (Classic / Terminal / Segmented, both sizes) and screenshot tests. Not consumed by apps. `cd demo && ./gradlew :app:testDebugUnitTest` |
+| `android/` | the `:chromekit` Android library (Compose): `Hud.kt`, `HudButtons.kt`, `theme/CybrTheme.kt`, generated `Tokens.kt`, fonts |
+| `docs/buttons/` | screenshots of the three button styles |
 | `.github/workflows/chromekit-check.yml` | reusable workflow (`on: workflow_call`) running both tools |
 | `chromekit.json`, `chromekit.version` | the kit's own config, so it checks itself like an app |
 
@@ -131,9 +133,12 @@ What the module provides:
 - `Hud.kt` (`com.oni3xe.chromekit`):
   - the press modifier (`hudPress`, `HudPress`, `PressPhase`): 140 ms latch, step-off, `KEYBOARD_TAP` haptic, glow drawn as strokes;
   - `HudButton`, `HudTab`, `HudActionBar` with the `[ ... ]` menu (`HudMenuHost`, `HudMenuState`);
+  - `HudButtonRow`, `HudTabRow` and `HudSegmentedButtons`: Segmented merges a row into one strip; Classic and Terminal stay separate controls (`HudButtons.kt`);
+  - `HudHeaderDivider` (1dp frame line) and `HudGlitchHeader` / `HudGlitchText` (scanlines and a press-triggered band glitch);
   - `HudHeader`, `hudScreenFrame`, `HudWindow`, `hudPanel`, `HudRule`, `HudTextField` (block cursor), `HudProgress`, `HudEmptyState`;
   - `ChamferShape`, `LocalReduceMotion` and `systemReduceMotion`.
-- `theme/CybrTheme.kt` (`com.oni3xe.chromekit.theme`): `CybrTheme`, `CybrTokens` and its colours, type, spacing and shapes, `ChromekitTokens` (deprecated alias: `CybrcoreTokens`), `Rajdhani`, `JetBrainsMono`.
+- `theme/CybrTheme.kt` (`com.oni3xe.chromekit.theme`): `CybrTheme`, `CybrTokens` and its colours, type, spacing and shapes, `ChromekitTokens` (deprecated alias: `CybrcoreTokens`), `Rajdhani`, `JetBrainsMono`, `LocalButtonStyle`, `LocalButtonSize`.
+- `ButtonStyle` and `ButtonSize` live in the views source set (`android/src/views/java`) so a Views launcher can name them without Compose. Ids: `classic`, `terminal`, `segmented`, `regular`, `compact`. `fromId` returns Classic or Regular for anything else.
 - `Tokens.kt` (`com.oni3xe.chromekit`): the kit's own generated tokens; apps keep theirs.
 - Themes (`com.oni3xe.chromekit.theme`, see "Themes" below): `ChromekitThemes`, `ChromekitTheme`,
   `ChromekitThemeState`, `ChromekitCustomizationScreen`, `ChromekitThemePicker`, `ChromekitSection`,
@@ -326,12 +331,89 @@ setContent {
 
 The Customization screen also has "Glass panels" and "Shadow" toggles (both off by default).
 `ChromekitTheme` reads the persisted choice (`SharedPreferences` file `chromekit_theme`) and
-recomposes immediately when it changes. `CybrTheme` keeps working unchanged (Red).
+recomposes immediately when it changes. `CybrTheme` keeps working unchanged (Red, and Classic / Regular buttons unless you pass a style).
+
+### Button style and size
+
+`ButtonStyle` is `Classic` (today's `[ LABEL ]` button and chamfered tab), `Terminal` (`> LABEL`
+in JetBrains Mono over a 1dp underline) or `Segmented` (one chamfered strip). `ButtonSize` is
+`Regular` (today's 40dp button, 36dp tab) or `Compact` (28dp chrome). The kit default is Classic
+and Regular: the same bracket label, the same heights, the same padding and the same type as the
+current controls. `CybrTheme` and `ChromekitTheme` provide `LocalButtonStyle` and
+`LocalButtonSize`. `HudButton`, `HudTab` and the action bar read them. A row of buttons is
+`HudButtonRow`; a tab bar is `HudTabRow`. Under Classic and Terminal those rows stay separate
+controls with the usual gap. Under Segmented they merge into one strip (the same drawing as
+`HudSegmentedButtons`): one shared outline, a 1dp divider between segments, square inner corners,
+and the 45° cuts only on the outer ends (top-start of the first segment, bottom-end of the last).
+The selected segment is filled with the secondary tint, a pressed segment is filled with the
+accent, and a disabled strip is dashed. A `HudButton` that is not inside `HudButtonRow` stays a
+single segment, with both cuts.
+
+### Header divider and glitch
+
+`HudHeaderDivider` is the header's bottom border: a straight 1dp line, full width, in
+`hudFrameColor` (the `hudPanel` / `hudScreenFrame` stroke). It does not animate and it has no
+band under it.
+
+`HudGlitchHeader(title, status) { content }` draws that line under the title row. Two layers sit
+above it and nowhere else. The idle layer is always on: static scanlines (1px every 3dp, 22%
+alpha, background token) plus a 1.5dp secondary scan line at 55% alpha that sweeps the header
+every 9–24s. That line does not shift or split the text. The full burst (band slicing of the
+title, the header background and the divider, a secondary ghost at `-dx * 1.6` with alpha 0.7,
+and a text-coloured flash per band) runs only after a kit button press or a tap on the app name.
+`HudHeader` makes the title a button with no ripple (`role` Button, `onClickLabel` "App name")
+and calls `LocalHudGlitch.current?.pulse()` plus any `onTitleClick` the app already passed.
+`rememberHudGlitch()` runs cybr-map's four 40ms steps for that pulse only. The effect is clipped
+to the header bounds, so nothing below the line is drawn on. Reduced motion (system animator
+scale 0, or `LocalReduceMotion`) keeps the static scanlines and skips the moving line and the burst.
+
+`HudGlitchText` and `Modifier.hudGlitchBands` apply the same slice and secondary split to any
+text. `flash` defaults to true. Pass `flash = false` to keep the slice and the split and skip the
+background-band flash (the launcher Home clock). The clock calls `hudGlitch.pulse()` from the MUSIC button.
+
+```kotlin
+HudGlitchHeader("// SETTINGS", "READY") {
+    // kit buttons in here pulse the header glitch
+}
+HudGlitchText(clock, style, color, flash = false) // bands on, no background flash
+```
+
+```kotlin
+HudTabRow(listOf(
+    HudRowTab("Favorites", "Favorites") { },
+    HudRowTab("All", "All", selected = true) { },
+    HudRowTab("Archive", "Archive") { },
+))
+HudButtonRow(listOf(
+    HudRowButton("Day") { },
+    HudRowButton("Week", selected = true) { },
+    HudRowButton("Month") { },
+))
+```
+
+Tab slots use `tabLayoutHeight`: at least the 48dp touch target, taller only when
+`tabVisualHeight` exceeds it. Classic + Regular stays 36dp chrome in a 48dp slot. Compact chrome
+is 28dp. Terminal and Segmented at Regular grow to the 40dp button chrome. The chrome is a
+minimum, so a long label can grow it; Classic + Regular keeps the exact 36dp height.
+
+An app can set a different unstored default without changing the kit default. The launcher wants
+Segmented for itself:
+
+```kotlin
+ChromekitTheme(defaultButtonStyle = ButtonStyle.Segmented) { /* launcher UI */ }
+// or, outside composition:
+ChromekitThemeState.get(context, allowDebug = BuildConfig.DEBUG, defaultButtonStyle = ButtonStyle.Segmented)
+```
+
+A stored id wins. A later `get` that passes Classic does not clear a Segmented default already
+noted, and an unknown stored id falls back to Classic or Regular, not to the app default.
+`useButtonStyle` / `useButtonSize` persist the choice and, while following the launcher, copy the
+launcher's look and break away, the same as `useGlass`.
 
 ### Launcher theme sync
 
 - cybr-launcher's checkbox "Apply this theme to all cybr apps" shares **theme + glass + Shadow +
-  wallpaper** through a read-only provider (`LauncherThemeContract`): authority
+  wallpaper + button style and size** through a read-only provider (`LauncherThemeContract`): authority
   `com.oni3xe.cybrlauncher.chromekit.theme`, `content://…/theme` returns one row with
   `theme_id` (String), `shared`, `glass`, `shadow` (Int 1/0), `wallpaper` (String or null,
   `content://com.oni3xe.cybrlauncher.chromekit.theme/wallpaper/<id>`, id 1-64 of `A-Za-z0-9_-`,
@@ -340,18 +422,38 @@ recomposes immediately when it changes. `CybrTheme` keeps working unchanged (Red
   `import` = the user's own wallpaper via `wallpaper`; missing or unknown = `default`; a `default`
   row that names a `wallpaper` (the launcher's bundled theme wallpaper) parses to `IMPORT` on the
   app side, so apps draw it like an imported photo) and
-  `blur_style` (String, `plain` / `glass`; missing or unknown = `glass`). No insert/update/delete,
-  no write mode. Both ends share one definition, `views/ThemeSyncWire` (the launcher builds its rows
-  with `ThemeSyncWire.row`).
+  `blur_style` (String, `plain` / `glass`; missing or unknown = `glass`) and
+  `button_style` (String, `classic` / `terminal` / `segmented`; missing or unknown = `classic`) and
+  `button_size` (String, `regular` / `compact`; missing or unknown = `regular`). The two button
+  columns are last. No insert/update/delete, no write mode. Both ends share one definition,
+  `views/ThemeSyncWire` (the launcher builds its rows with `ThemeSyncWire.row`).
+  `ButtonStyle` and `ButtonSize` are in that same views tree, so the launcher does not need Compose
+  to name them.
 - Other apps read it on start and on change (ContentObserver). They trust it only if the
   provider's package is `com.oni3xe.cybrlauncher` **and** its single current signing certificate's
   SHA-256 equals `LAUNCHER_CERT_SHA256` (`theme/LauncherThemeSync.kt`). Rows are validated fail
   closed: `shared` must be exactly 1 and the theme id known, or nothing is used; `glass`/`shadow`
   are on only for exactly 1; a wallpaper that isn't exactly the launcher provider's
-  `wallpaper/<id>` path is dropped; `background` must match a mode exactly or is `default`. `ChromekitThemeState.openSharedWallpaper()` re-checks the URI
+  `wallpaper/<id>` path is dropped; `background` must match a mode exactly or is `default`;
+  `button_style` and `button_size` must match an id exactly or are `classic` and `regular` (the row
+  is still used). `ChromekitThemeState.openSharedWallpaper()` re-checks the URI
   and trust before opening it. Otherwise, or with sync off, apps use their local choices. The
-  picker shows "Following launcher" with a "Use local" break-away; changing a theme, glass or
-  Shadow while following also breaks away, keeping the rest of the launcher's look.
+  picker shows "Following launcher" with a "Use local" break-away; changing a theme, glass, Shadow,
+  button style or button size while following also breaks away, keeping the rest of the launcher's look.
+- What the launcher publishes. Build the cursor from `ThemeSyncWire.row`, and pass the choice:
+
+  ```kotlin
+  ThemeSyncWire.row(
+      themeId, glass, shadow, wallpaperId, background, blurStyle,
+      buttonStyle = ButtonStyle.Segmented,   // or state.buttonStyle
+      buttonSize = ButtonSize.Regular,        // or state.buttonSize
+  )
+  ```
+
+  Leaving the two arguments off publishes `classic` and `regular`. An app that already wraps its
+  UI in `ChromekitTheme` picks the new columns up with a pin bump and no other code. An app that
+  calls `CybrTheme` directly stays on Classic and Regular until it passes a style or switches to
+  `ChromekitTheme`. No new permission, no new component, no new `<queries>` entry.
 - `LAUNCHER_CERT_SHA256` is currently `LAUNCHER_CERT_SHA256_PLACEHOLDER`: until Oni3xe pins the
   launcher's release certificate hash there, release builds **fail closed** (no provider is even
   queried).

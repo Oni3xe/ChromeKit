@@ -14,12 +14,16 @@ class SyncRoundTripTest {
         fun l(c: String) = (m[c] as? Int)?.toLong()
         return LauncherThemeContract.parse(m[LauncherThemeContract.COLUMN_THEME] as String?, l(LauncherThemeContract.COLUMN_SHARED),
             l(LauncherThemeContract.COLUMN_GLASS), l(LauncherThemeContract.COLUMN_SHADOW), m[LauncherThemeContract.COLUMN_WALLPAPER] as String?,
-            m[LauncherThemeContract.COLUMN_BACKGROUND] as String?, m[LauncherThemeContract.COLUMN_BLUR_STYLE] as String?)
+            m[LauncherThemeContract.COLUMN_BACKGROUND] as String?, m[LauncherThemeContract.COLUMN_BLUR_STYLE] as String?,
+            m[LauncherThemeContract.COLUMN_BUTTON_STYLE] as String?, m[LauncherThemeContract.COLUMN_BUTTON_SIZE] as String?)
     }
 
     @Test fun contractAliasesTheWire() {
         assertEquals("com.oni3xe.cybrlauncher.chromekit.theme", LauncherThemeContract.AUTHORITY)
-        assertArrayEquals(arrayOf("theme_id", "shared", "glass", "shadow", "wallpaper", "background", "blur_style"), ThemeSyncWire.COLUMNS)
+        assertArrayEquals(
+            arrayOf("theme_id", "shared", "glass", "shadow", "wallpaper", "background", "blur_style", "button_style", "button_size"),
+            ThemeSyncWire.COLUMNS,
+        )
     }
 
     @Test fun everyFieldRoundTrips() {

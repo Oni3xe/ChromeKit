@@ -2,6 +2,40 @@
 
 ## Unreleased
 
+- Button style and size (next minor, 1.3.0). `ButtonStyle` (`classic` / `terminal` / `segmented`) and
+  `ButtonSize` (`regular` / `compact`) are part of the theme. Kit defaults are Classic and Regular,
+  and that combination draws today's controls: `HudButton` stays `[ LABEL ]` at 40dp in a 48dp
+  target, `HudTab` stays 36dp in a 48dp target. `CybrTheme` / `ChromekitTheme` provide
+  `LocalButtonStyle` and `LocalButtonSize`. Terminal is a `> LABEL` mono line over a 1dp underline
+  (accent when live, accent fill and dark text when pressed, secondary fill and underline when
+  selected, muted dashed underline when disabled). Segmented rows merge: `HudButtonRow` and
+  `HudTabRow` (and `HudSegmentedButtons`, which shares that drawing) are one strip with one
+  outline, 1dp dividers, square inner corners, and 45° cuts only on the outer ends. A `HudButton`
+  outside a row stays a single segment. Classic and Terminal rows stay separate controls.
+  Compact shortens the chrome to 28dp; Terminal and
+  Segmented tabs grow to the 40dp button chrome. The slot stays at least the 48dp touch target and
+  grows only when the chrome is taller. An app overrides its unstored default without changing the
+  kit default, for example `ChromekitTheme(defaultButtonStyle = ButtonStyle.Segmented)` (the
+  launcher). A stored id wins; an unknown id is Classic or Regular.
+- Launcher sync gains `button_style` and `button_size` on `ThemeSyncWire.row` (appended, so older
+  clients ignore them and older launchers omit them). Missing or unknown values are Classic and
+  Regular. No new permission and no new component. While an app follows the launcher,
+  `ChromekitTheme` applies the launcher's style and size to kit buttons and tabs, so those apps
+  only need a pin bump. `ThemeSettings.buttonStyle` / `buttonSize` and `useButtonStyle` /
+  `useButtonSize` hold the local choice and break away from the launcher the same way glass does.
+- `demo/`: a small gallery of the three styles at both sizes (buttons, states, tab bars) and
+  Roborazzi shots under `docs/buttons/`. Apps do not include it.
+- `HudHeaderDivider` is only the header's bottom border: a straight 1dp line in `hudFrameColor`.
+  `HudGlitchHeader` keeps two layers above that line. Idle is always on: static scanlines plus a
+  1.5dp secondary scan line (alpha 0.55) that sweeps the header every 9–24s and does not shift or
+  split. The full burst runs only after `HudGlitch.pulse()`, from a kit button or a tap on the
+  app name (`HudHeader` title, no ripple, button role): four 40ms steps, horizontal bands shifting
+  ±4dp then ±2.5dp, a secondary ghost at `-dx * 1.6` (alpha 0.7) on the text and the line, clipped
+  to the header. `HudGlitchText` / `Modifier.hudGlitchBands` reuse the same burst for other text.
+  `flash` defaults to true; `flash = false` skips the background-band flash (the launcher Home
+  clock) and keeps the slice and the secondary split. Reduced motion keeps the static scanlines and skips the moving line and
+  the burst. No new permission.
+
 - `HudWindow` is MaxDoc-style edge-to-edge: the backdrop fills the whole window (behind
   transparent status and navigation bars); the chamfered `hudScreenFrame` sits inset over it.
   The previous opaque `Tokens.Color.BG` bezel showed as a solid-black band above the frame

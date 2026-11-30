@@ -9,7 +9,7 @@
     "profile": "compose",
     "sources": ["android/src/main"],
     "generated": ["android/src/main/java/com/oni3xe/chromekit/Tokens.kt", "android/src/main/java/com/oni3xe/chromekit/theme/Themes.kt"],
-    "hud": ["android/src/main/java/com/oni3xe/chromekit/Hud.kt"],
+    "hud": ["android/src/main/java/com/oni3xe/chromekit/Hud.kt", "android/src/main/java/com/oni3xe/chromekit/HudButtons.kt"],
     "materialRules": true,
     "exceptions": []
   }
