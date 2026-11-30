@@ -121,7 +121,7 @@
   the 6dp chamfer waits for the next design-vault tokens version.
 - Tests: the 6dp chamfer is the double cut in every theme; corner triangles; inset outlines.
 
-## v1.2.0 (pending Oni3xe's palette approval; not tagged)
+## v1.2 (tokens 1.2.0, tag `v1.2`, 2026-11-24)
 
 - Tokens version 1.2.0 (`tokens.json`, `chromekit.version`, deprecated `cybrcore.version`); token
   values unchanged. No design-vault doc yet. Apps regenerate their `Tokens.kt` when they bump.
@@ -129,7 +129,7 @@
   ids and code names: KATANA · Red (default, identical to the tokens), PHANTOM · Purple,
   EMBER · Orange, ICEBREAKER · Blue, SAKURA · Pink, MATRIX · Green, NEON · Cyan, SODIUM · Amber,
   GHOST · Monochrome (faint cool secondary), NOMAD · Mocha (low contrast), CHOPPER · Noir (deep red
-  and teal-grey). Palette values are a draft.
+  and teal-grey). Palettes approved by Oni3xe (#5).
 - `error` is themed per theme (KATANA keeps `#FF2BD6`) and is the one token allowed to be white
   (`#FFFFFF`, GHOST): `gen_tokens.py` and `check_standard.py` allow white for the error token only.
   `warning`, `green` and `gold` are fixed; the generator refuses overrides.
