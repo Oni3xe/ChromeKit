@@ -619,7 +619,7 @@ fun Modifier.hudScreenFrame(): Modifier = composed {
         }
         // The stroke centre sits half a border inside the edge, so the stroke stays in the clip
         drawPath(polygonPath(opposingChamferOutline(size.width, size.height, c, -b / 2, ltr)),
-            if (t.shadow != null) t.colors.red else t.colors.redDim, style = Stroke(b))
+            hudFrameColor(t), style = Stroke(b))
     }
 }
 
@@ -675,7 +675,7 @@ fun Modifier.hudPanel(): Modifier = composed {
     val outer = if (s == null) this else drawBehind {
         drawBands(panelShadowBands(t, density), t.colors.red, cut.toPx(), layoutDirection == LayoutDirection.Ltr)
     }
-    val framed = outer.clip(shape).background(t.colors.scrim).border(Px1, if (s != null) t.colors.red else t.colors.redDim, shape)
+    val framed = outer.clip(shape).background(t.colors.scrim).border(Px1, hudFrameColor(t), shape)
     // Glass blur style: a subtle light band just inside the frame, brightest at the top-start corner
     val g = t.glassBlur
     if (g == null || t.glass == null) framed else framed.drawWithContent {

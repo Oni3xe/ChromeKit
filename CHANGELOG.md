@@ -25,6 +25,10 @@
   `useButtonSize` hold the local choice and break away from the launcher the same way glass does.
 - `demo/`: a small gallery of the three styles at both sizes (buttons, states, tab bars) and
   Roborazzi shots under `docs/buttons/`. Apps do not include it.
+- `HudHeaderDivider`: the rule under a header, from cybr-map `ui/Fx.kt` (scanlines every 3dp at
+  22% alpha, glitch burst of four 40ms steps every 9-24s, 1.5dp tear). The line is `hudFrameColor`
+  (the `hudPanel` / `hudScreenFrame` stroke) in every theme. The tear is the secondary colour
+  (`cyan`). Reduced motion (system animator scale 0) draws the line only. No new permission.
 
 - `HudWindow` is MaxDoc-style edge-to-edge: the backdrop fills the whole window (behind
   transparent status and navigation bars); the chamfered `hudScreenFrame` sits inset over it.

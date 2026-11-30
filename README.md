@@ -134,6 +134,7 @@ What the module provides:
   - the press modifier (`hudPress`, `HudPress`, `PressPhase`): 140 ms latch, step-off, `KEYBOARD_TAP` haptic, glow drawn as strokes;
   - `HudButton`, `HudTab`, `HudActionBar` with the `[ ... ]` menu (`HudMenuHost`, `HudMenuState`);
   - `HudButtonRow`, `HudTabRow` and `HudSegmentedButtons`: Segmented merges a row into one strip; Classic and Terminal stay separate controls (`HudButtons.kt`);
+  - `HudHeaderDivider`: the animated rule under a header (scanlines and glitch tear);
   - `HudHeader`, `hudScreenFrame`, `HudWindow`, `hudPanel`, `HudRule`, `HudTextField` (block cursor), `HudProgress`, `HudEmptyState`;
   - `ChamferShape`, `LocalReduceMotion` and `systemReduceMotion`.
 - `theme/CybrTheme.kt` (`com.oni3xe.chromekit.theme`): `CybrTheme`, `CybrTokens` and its colours, type, spacing and shapes, `ChromekitTokens` (deprecated alias: `CybrcoreTokens`), `Rajdhani`, `JetBrainsMono`, `LocalButtonStyle`, `LocalButtonSize`.
@@ -347,6 +348,24 @@ and the 45° cuts only on the outer ends (top-start of the first segment, bottom
 The selected segment is filled with the secondary tint, a pressed segment is filled with the
 accent, and a disabled strip is dashed. A `HudButton` that is not inside `HudButtonRow` stays a
 single segment, with both cuts.
+
+### Header divider
+
+`HudHeaderDivider` is the rule under a top bar, from cybr-map's header (`ui/Fx.kt` scanlines and
+tear, and the 1dp rule `HudHeader` draws). The line is the frame colour (`hudFrameColor`: red.dim,
+or the primary when Shadow is on — the same stroke as `hudPanel` and `hudScreenFrame`). Scanlines
+are a 1px background line every 3dp at 22% alpha. Every 9-24s, and when `pulse()` is called, a
+four-step 160ms burst (40ms each) draws the tear in the secondary colour (`cyan`): full width at
+55% alpha, then a 50%-wide ghost at 35% alpha starting at 15% of the width. Odd steps hide the
+tear. The sideways shift is the map's (±4dp on the first step, ±2.5dp after) and is on
+`HudHeaderGlitch.dx`. Reduced motion defaults to the system animator scale at 0 and draws only the
+line, which is what cybr-map does when that scale is 0. The default band is the 48dp header
+chrome, with the 1dp line on the bottom edge.
+
+```kotlin
+HudHeader(title = { Text("// APP") }, status = { Text("READY") })
+HudHeaderDivider()
+```
 
 ```kotlin
 HudTabRow(listOf(
