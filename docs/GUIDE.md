@@ -16,7 +16,7 @@ standard checker, fonts, the Compose HUD components and a reusable CI check. App
 | `tools/check_standard.py` | UI standard checker, `compose` and `views` profiles |
 | `fonts/` | Rajdhani and JetBrains Mono, hinting removed, SIL OFL 1.1 (see `fonts/README.md`) |
 | `demo/` | button-style gallery (Classic / Terminal / Segmented, both sizes) and screenshot tests. Not consumed by apps. `cd demo && ./gradlew :app:testDebugUnitTest` |
-| `android/` | the `:chromekit` Android library (Compose): `Hud.kt`, `HudButtons.kt`, `theme/CybrTheme.kt`, generated `Tokens.kt`, fonts |
+| `android/` | the `:chromekit` Android library (Compose): `Hud.kt`, `HudButtons.kt`, `HudBottom.kt`, `HudForm.kt`, `theme/CybrTheme.kt`, generated `Tokens.kt`, fonts |
 | `docs/buttons/` | screenshots of the three button styles |
 | `.github/workflows/chromekit-check.yml` | reusable workflow (`on: workflow_call`) running both tools |
 | `chromekit.json`, `chromekit.version` | the kit's own config, so it checks itself like an app |
@@ -29,17 +29,17 @@ Code is MIT (`LICENSE`); the fonts stay under the OFL. Rules for contributors: `
 
 ```sh
 git submodule add https://github.com/Oni3xe/ChromeKit.git chromekit
-git -C chromekit checkout v1.3.0        # always a release tag
+git -C chromekit checkout v1.4.0        # always a release tag
 git add .gitmodules chromekit
 ```
 
 Clones then need `git clone --recurse-submodules` or `git submodule update --init`. To move to a
-new kit release: `git -C chromekit fetch --tags && git -C chromekit checkout v1.3.0` (or the newest tag), regenerate
+new kit release: `git -C chromekit fetch --tags && git -C chromekit checkout v1.4.0` (or the newest tag), regenerate
 (step 3), commit the new pin. Never edit files inside `chromekit/` from an app repo.
 
 ### 2. Pin the tokens version and describe the app in `chromekit.json`
 
-`chromekit.version` (repo root) holds the tokens version the app is on, e.g. `1.2.0` (ChromeKit v1.3.0 still ships tokens 1.2.0); the generator
+`chromekit.version` (repo root) holds the tokens version the app is on, e.g. `1.2.0` (ChromeKit v1.4.0 still ships tokens 1.2.0); the generator
 refuses tokens of another version. A deprecated fallback still reads `cybrcore.version` if the new
 file is missing. `chromekit.json` (repo root) configures both tools:
 
@@ -222,6 +222,42 @@ submodule and call the reusable workflow; no deploy key or extra secret is neede
    - generated `Tokens.kt` diff;
    - removed component code vs the kit;
    - font hashes.
+
+## Navigation and forms
+
+Three rules, for every Oni app:
+
+1. Navigation buttons sit at the bottom of the screen. Only tabs sit at the top. A button inside page content stays a `HudButton` where that content puts it. `HudActionBar` is unchanged.
+2. The bottom bar is two commands, three at most. The card is the OniFit command: a chamfered panel (`hudPanel`, so glass and Shadow follow the theme), a theme-colour bar on the start edge (4dp, `Tokens.Space.S4`), `[ LABEL ]` in header type, and a smaller subtitle in data type. Pressing it latches, haptics and pulses the header glitch, the same `hudPress(..., pulseGlitch = true)` path as `HudButton`.
+3. Every field in a form starts at the same x. Labels sit in a fixed column, so a short label (`END`) and a long one (`LOCATION`) don't push the fields apart. A second label and field on one row (`START` date beside `TIME`) uses a second fixed column, and that pair lines up on every row.
+
+`HudBottomBar` (and `HudBottomActions`, the same bar) rejects any count other than 2 or 3 with `IllegalArgumentException` (`requireHudBottomCount`). A lone command is `HudBottomCommand` with no bar. `compact = true` is the short card (52dp: the 48dp touch height plus 4dp) for a form's SAVE / CANCEL row; the full card is 76dp (the 64dp list row plus 12dp). The bar adds the action gutter on the sides and 16dp above the navigation-bar inset. Pass `windowInsets = WindowInsets(0.dp)` only when the screen already consumed that inset.
+
+The card does not follow `ButtonStyle`. Classic, Terminal and Segmented still apply to `HudButton` and `HudTab`. Bottom commands are one shape in every app.
+
+```kotlin
+HudBottomBar(listOf(
+    HudBottomAction("Cancel", CybrTheme.tokens.colors.red, onCancel),
+    HudBottomAction("Save", CybrTheme.tokens.colors.green, onSave),
+), compact = true)
+```
+
+`HudForm` publishes one pair of widths (`LocalHudFormMetrics`). The defaults are the 104dp action slot and the 72dp menu slot (`HudFormDefaults`). Override either for that form. `HudFormRow` puts the field after the first column. Pass `label2` and `field2` together for the second pair. Give `HudTextField` no label of its own, or the column and the field each draw one.
+
+```kotlin
+HudForm {
+    HudFormRow("Title") { HudTextField(title, { title = it }, placeholder = "name") }
+    HudFormRow("Location") { HudTextField(place, { place = it }) }
+    HudFormRow("Start", label2 = "Time", field2 = { HudTextField(startTime, { startTime = it }) }) {
+        HudTextField(startDate, { startDate = it })
+    }
+    HudFormRow("End", label2 = "Time", field2 = { HudTextField(endTime, { endTime = it }) }) {
+        HudTextField(endDate, { endDate = it })
+    }
+}
+```
+
+Rows outside a `HudForm` still share `HudFormDefaults`, so they line up too. A longer label than the column is clipped; pass a wider `labelWidth` instead of letting it shove the field.
 
 ## Themes
 

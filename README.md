@@ -33,7 +33,7 @@ as a Gradle module:
 
 ```sh
 git submodule add https://github.com/Oni3xe/ChromeKit.git chromekit
-git -C chromekit checkout v1.3.0        # always pin a release tag
+git -C chromekit checkout v1.4.0        # always pin a release tag
 ```
 
 `settings.gradle.kts`:
@@ -82,6 +82,8 @@ so it stays in sync with the API.
 | `ChromekitTheme { }` | Applies the user's theme, glass and button style, and follows OniLauncher when the user shares its theme. | `theme/ChromekitThemeState.kt` |
 | `CybrTheme { }`, `CybrTheme.tokens` | The plain theme (no saved settings). `CybrTheme.tokens.colors.red`, `.type`, `.spacing` are the design values. | `theme/CybrTheme.kt` |
 | `HudButton`, `HudTab`, `HudButtonRow`, `HudTabRow` | Buttons and tabs in three styles (Classic `[ RUN ]`, Terminal `> RUN`, Segmented) and two sizes, picked by the theme. | `Hud.kt`, `HudButtons.kt` |
+| `HudBottomBar`, `HudBottomCommand` | Bottom navigation: two command cards, three at most. Tabs stay on top. | `HudBottom.kt` |
+| `HudForm`, `HudFormRow` | Form grid: one fixed label column, so every field starts at the same x. | `HudForm.kt` |
 | `hudPress` | The shared press feel: 140 ms latch, haptic tap, glow. | `Hud.kt` |
 | `HudWindow`, `hudScreenFrame`, `hudPanel` | The chamfered screen frame and panels. | `Hud.kt` |
 | `HudHeader`, `HudHeaderDivider` | Title + status row, and the 1dp line under it. | `Hud.kt`, `HudHeaderDivider.kt` |
@@ -91,6 +93,52 @@ so it stays in sync with the API.
 | `tokens/`, `tools/gen_tokens.py` | The design values and the generator that writes each app's `Tokens.kt`. | repo root |
 
 All Kotlin lives under `android/src/main/java/com/oni3xe/chromekit/`.
+
+## Navigation and forms
+
+Every Oni app uses the same navigation and the same form grid.
+
+1. Navigation buttons sit at the **bottom** of the screen. Only tabs sit at the top. A button that belongs to the page content stays where that content puts it (`HudButton` is unchanged).
+2. The bottom bar is **two commands, three at most**. Each command is the OniFit card: a chamfered panel, a colour bar on the start edge, `[ LABEL ]` in header type, and a smaller subtitle under it (`WORKOUT`).
+3. In a form, **every field starts at the same x**. Labels sit in one fixed-width column, so `TITLE` and `LOCATION` don't push their fields apart. A second label and field on the same row (`START` date beside `TIME`) uses a second fixed column, so that pair lines up on every row.
+
+```kotlin
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.Modifier
+import com.oni3xe.chromekit.HudBottomAction
+import com.oni3xe.chromekit.HudBottomBar
+import com.oni3xe.chromekit.HudGlitchHeader
+import com.oni3xe.chromekit.HudRowTab
+import com.oni3xe.chromekit.HudTabRow
+import com.oni3xe.chromekit.theme.ChromekitTheme
+import com.oni3xe.chromekit.theme.CybrTheme
+
+@Composable
+fun WorkoutScreen(onCreate: () -> Unit, onStart: () -> Unit) {
+    ChromekitTheme {
+        val colors = CybrTheme.tokens.colors
+        Column(Modifier.fillMaxSize()) {
+            HudGlitchHeader(title = "// ONIFIT", status = "READY") {
+                HudTabRow(listOf(
+                    HudRowTab("Train", "Train", selected = true) {},
+                    HudRowTab("Log", "Log") {},
+                ))
+            }
+            Spacer(Modifier.weight(1f))                 // page content sits above the bar
+            HudBottomBar(listOf(
+                HudBottomAction("Create", colors.green, onCreate, subtitle = "Workout"),
+                HudBottomAction("Start", colors.cyan, onStart, subtitle = "Workout"),
+            ))
+        }
+    }
+}
+```
+
+`HudBottomBar` throws if the list isn't 2 or 3. One command on its own is `HudBottomCommand`. A form's SAVE / CANCEL row is the same bar with `compact = true`. The form grid is `HudForm` / `HudFormRow` (see [docs/GUIDE.md](docs/GUIDE.md)). Pressing a command pulses the header glitch, same as `HudButton`.
+
+This screen is compiled in the demo app ([`NavStandardExample.kt`](demo/app/src/main/java/com/oni3xe/chromekit/demo/NavStandardExample.kt)).
 
 ## Run the tests
 
