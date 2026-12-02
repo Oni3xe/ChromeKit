@@ -33,7 +33,7 @@ class SyncRoundTripTest {
                 val uri = ThemeSyncWire.wallpaperUri(wp)
                 // DEFAULT with a served wallpaper renders it (#33)
                 val want = if (bg == BackgroundMode.DEFAULT && uri != null) BackgroundMode.IMPORT else bg
-                assertEquals(SharedTheme(theme.id, glass, shadow, uri, want, blur), s)
+                assertEquals(SharedTheme(theme.id, glass, shadow, uri, want, blur, buttonStyle = ButtonStyle.Classic), s) // the publisher default is Classic
             }
     }
 

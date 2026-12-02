@@ -364,7 +364,7 @@ private fun FormScreen() {
         }
         HudBottomBar(
             listOf(
-                HudBottomAction("Cancel", c.red, {}),
+                HudBottomAction("Back", c.red, {}),
                 HudBottomAction("Save", c.green, {}),
             ),
             compact = true,

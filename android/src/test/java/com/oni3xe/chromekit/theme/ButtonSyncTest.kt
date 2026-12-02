@@ -25,12 +25,13 @@ class ButtonSyncTest {
         }
     }
 
-    @Test fun omittedArgumentsPublishClassicRegular() {
+    @Test fun omittedArgumentsPublishClassicRegularAndParseToTheFallback() {
         val wire = ThemeSyncWire.row("red", false, false, null, "default", BlurStyle.GLASS)
         assertEquals("classic", wire[7])
         assertEquals("regular", wire[8])
+        // A launcher that published no style: in-window buttons are Segmented (layout standard v2).
         val parsed = row(null, null)!!
-        assertEquals(ButtonStyle.Classic, parsed.buttonStyle)
+        assertEquals(ButtonStyle.Segmented, parsed.buttonStyle)
         assertEquals(ButtonSize.Regular, parsed.buttonSize)
     }
 
@@ -39,7 +40,7 @@ class ButtonSyncTest {
             for (size in listOf(null, "", "Regular", "SMALL", "huge")) {
                 val parsed = row(style, size)
                 assertNotNull(style.toString() + "/" + size, parsed)
-                assertEquals(ButtonStyle.Classic, parsed!!.buttonStyle)
+                assertEquals(ButtonStyle.Segmented, parsed!!.buttonStyle)
                 assertEquals(ButtonSize.Regular, parsed.buttonSize)
             }
         }
@@ -48,13 +49,18 @@ class ButtonSyncTest {
         assertEquals(ButtonStyle.Segmented, mixed.buttonStyle)
         assertEquals(ButtonSize.Regular, mixed.buttonSize)
         val other = row("nope", "compact")!!
-        assertEquals(ButtonStyle.Classic, other.buttonStyle)
+        assertEquals(ButtonStyle.Segmented, other.buttonStyle)
         assertEquals(ButtonSize.Compact, other.buttonSize)
+    }
+
+    @Test fun aPublishedClassicStillWins() {
+        assertEquals(ButtonStyle.Classic, row("classic", null)!!.buttonStyle)
+        assertEquals(ButtonStyle.Terminal, row("terminal", null)!!.buttonStyle)
     }
 
     @Test fun oldCallShapeStillParses() {
         val parsed = LauncherThemeContract.parse("red", 1, 1, 0, null)!!
-        assertEquals(ButtonStyle.Classic, parsed.buttonStyle)
+        assertEquals(ButtonStyle.Segmented, parsed.buttonStyle)
         assertEquals(ButtonSize.Regular, parsed.buttonSize)
     }
 }

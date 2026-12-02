@@ -36,9 +36,11 @@ class NavStandardTest {
             File("android/src/main/java/com/oni3xe/chromekit/HudBottom.kt"),
         ).first { it.exists() }.readText()
         val command = src.substringAfter("fun HudBottomCommand(").substringBefore("\ndata class HudBottomAction")
-        assertTrue(command.contains("pulseGlitch = true"))
-        assertTrue(command.contains("hudPanel()"))
-        assertFalse(command.contains("TextOverflow.Ellipsis"))
-        assertFalse(Regex("""#[0-9A-Fa-f]{6}""").containsMatchIn(command))
+        assertTrue(command.contains("HudCommandCard("))
+        val card = src.substringAfter("internal fun HudCommandCard(").substringBefore("\ndata class HudBottomAction")
+        assertTrue(card.contains("pulseGlitch = true"))
+        assertTrue(card.contains("hudPanel()"))
+        assertFalse(card.contains("TextOverflow.Ellipsis"))
+        assertFalse(Regex("""#[0-9A-Fa-f]{6}""").containsMatchIn(card))
     }
 }

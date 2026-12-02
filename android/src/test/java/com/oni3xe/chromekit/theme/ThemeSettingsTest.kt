@@ -59,14 +59,14 @@ class ThemeSettingsTest {
 
         assertEquals("green", resolveTheme("green", true, null).theme.id)
         assertEquals("red", resolveTheme(null, true, null).theme.id)
-        assertEquals(ButtonStyle.Classic, r.buttonStyle)
+        assertEquals(ButtonStyle.WINDOW_FALLBACK, r.buttonStyle)
         assertEquals(ButtonSize.Regular, r.buttonSize)
-        assertEquals(ButtonStyle.Classic, local.buttonStyle)
+        assertEquals(ButtonStyle.WINDOW_FALLBACK, local.buttonStyle)
     }
 
     @Test fun buttonChoiceDefaultsAndRoundTrips() {
         val fresh = ThemeSettings(MapPrefs())
-        assertEquals(ButtonStyle.Classic, fresh.buttonStyle)
+        assertEquals(ButtonStyle.WINDOW_FALLBACK, fresh.buttonStyle)
         assertEquals(ButtonSize.Regular, fresh.buttonSize)
 
         val prefs = MapPrefs()

@@ -33,13 +33,13 @@ class SharedPreferencesThemePrefs(private val prefs: SharedPreferences) : ThemeP
  * active. Unknown stored ids read as the default.
  *
  * [defaultButtonStyle] and [defaultButtonSize] apply only when that key has never been stored.
- * The kit-wide fallback is Classic and Regular; an app (the launcher) may set another unstored
+ * The kit-wide fallback is Segmented (in-window buttons, layout standard v2) and Regular; an app (the launcher) may set another unstored
  * default. A stored id always wins, and an unknown stored id is the kit fallback
  * ([ButtonStyle.fromId] / [ButtonSize.fromId]), not the app default.
  */
 class ThemeSettings(
     private val prefs: ThemePrefs,
-    appDefaultStyle: ButtonStyle = ButtonStyle.Classic,
+    appDefaultStyle: ButtonStyle = ButtonStyle.WINDOW_FALLBACK,
     appDefaultSize: ButtonSize = ButtonSize.Regular,
 ) {
     var defaultButtonStyle: ButtonStyle = appDefaultStyle
@@ -112,7 +112,7 @@ data class ResolvedTheme(
     /** The background mode: the launcher's while following it, else [BackgroundMode.DEFAULT]. */
     val background: BackgroundMode = BackgroundMode.DEFAULT,
     val blurStyle: com.oni3xe.chromekit.views.BlurStyle = com.oni3xe.chromekit.views.BlurStyle.DEFAULT,
-    val buttonStyle: ButtonStyle = ButtonStyle.Classic,
+    val buttonStyle: ButtonStyle = ButtonStyle.WINDOW_FALLBACK,
     val buttonSize: ButtonSize = ButtonSize.Regular,
 ) {
     val tokens: CybrTokens get() = theme.tokens(glass, shadow, blurStyle)
@@ -130,7 +130,7 @@ fun resolveTheme(
     localGlass: Boolean = false,
     localShadow: Boolean = false,
     localBlurStyle: com.oni3xe.chromekit.views.BlurStyle = com.oni3xe.chromekit.views.BlurStyle.DEFAULT,
-    localButtonStyle: ButtonStyle = ButtonStyle.Classic,
+    localButtonStyle: ButtonStyle = ButtonStyle.WINDOW_FALLBACK,
     localButtonSize: ButtonSize = ButtonSize.Regular,
 ): ResolvedTheme =
     if (followLauncher && shared != null) {

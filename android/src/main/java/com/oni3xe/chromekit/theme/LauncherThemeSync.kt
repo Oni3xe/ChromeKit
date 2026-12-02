@@ -58,8 +58,8 @@ object LauncherThemeContract {
      * must be known and `shared` exactly 1. Glass and Shadow are on only for exactly 1 (anything else
      * or missing = off); an invalid wallpaper is dropped; a missing or unknown background mode is
      * [BackgroundMode.DEFAULT]; a missing or unknown blur style is the default (glass); a missing or
-     * unknown button style or size is [ButtonStyle.Classic] and [ButtonSize.Regular]. Fail closed
-     * throughout. An unknown button id does not reject the row.
+     * unknown button style is [ButtonStyle.WINDOW_FALLBACK] (Segmented, layout standard v2) and a missing or
+     * unknown size is [ButtonSize.Regular]. Fail closed throughout. An unknown button id does not reject the row.
      */
     fun parse(
         themeId: String?, shared: Long?, glass: Long?, shadow: Long?, wallpaper: String?,
@@ -70,7 +70,7 @@ object LauncherThemeContract {
         val theme = ChromekitThemes.find(themeId) ?: return null
         val uri = validWallpaper(wallpaper)
         return SharedTheme(theme.id, glass == 1L, shadow == 1L, uri, effectiveBackground(BackgroundMode.parse(background), uri),
-            com.oni3xe.chromekit.views.BlurStyle.parse(blurStyle), ButtonStyle.fromId(buttonStyle), ButtonSize.fromId(buttonSize))
+            com.oni3xe.chromekit.views.BlurStyle.parse(blurStyle), ButtonStyle.fromLauncher(buttonStyle), ButtonSize.fromId(buttonSize))
     }
 
     /**
@@ -109,7 +109,7 @@ data class SharedTheme(
     val wallpaperUri: String?,
     val background: BackgroundMode = BackgroundMode.DEFAULT,
     val blurStyle: com.oni3xe.chromekit.views.BlurStyle = com.oni3xe.chromekit.views.BlurStyle.DEFAULT,
-    val buttonStyle: ButtonStyle = ButtonStyle.Classic,
+    val buttonStyle: ButtonStyle = ButtonStyle.WINDOW_FALLBACK,
     val buttonSize: ButtonSize = ButtonSize.Regular,
 )
 

@@ -71,9 +71,15 @@ class ButtonScreenshotTest {
     @Test fun terminal() = shot(ButtonStyle.Terminal, "terminal.png")
     @Test fun segmented() = shot(ButtonStyle.Segmented, "segmented.png")
 
-    @Test fun classicDefaultLabelIsUnchanged() {
+    @Test fun unstyledButtonsAreSegmentedByDefault() {
+        rule.setContent { CybrTheme { HudButton("Run") {} } }
+        rule.onNodeWithText("RUN").assertExists()
+        rule.onNodeWithText("[ RUN ]").assertDoesNotExist()
+    }
+
+    @Test fun classicLabelIsUnchanged() {
         rule.setContent {
-            CybrTheme {
+            CybrTheme(buttonStyle = ButtonStyle.Classic) {
                 Column {
                     HudButton("Run") {}
                     HudTab("All", "All", selected = false) {}

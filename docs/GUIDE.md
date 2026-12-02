@@ -29,17 +29,17 @@ Code is MIT (`LICENSE`); the fonts stay under the OFL. Rules for contributors: `
 
 ```sh
 git submodule add https://github.com/Oni3xe/ChromeKit.git chromekit
-git -C chromekit checkout v1.4.0        # always a release tag
+git -C chromekit checkout v1.5.0        # always a release tag
 git add .gitmodules chromekit
 ```
 
 Clones then need `git clone --recurse-submodules` or `git submodule update --init`. To move to a
-new kit release: `git -C chromekit fetch --tags && git -C chromekit checkout v1.4.0` (or the newest tag), regenerate
+new kit release: `git -C chromekit fetch --tags && git -C chromekit checkout v1.5.0` (or the newest tag), regenerate
 (step 3), commit the new pin. Never edit files inside `chromekit/` from an app repo.
 
 ### 2. Pin the tokens version and describe the app in `chromekit.json`
 
-`chromekit.version` (repo root) holds the tokens version the app is on, e.g. `1.2.0` (ChromeKit v1.4.0 still ships tokens 1.2.0); the generator
+`chromekit.version` (repo root) holds the tokens version the app is on, e.g. `1.2.0` (ChromeKit v1.5.0 still ships tokens 1.2.0); the generator
 refuses tokens of another version. A deprecated fallback still reads `cybrcore.version` if the new
 file is missing. `chromekit.json` (repo root) configures both tools:
 
@@ -223,24 +223,22 @@ submodule and call the reusable workflow; no deploy key or extra secret is neede
    - removed component code vs the kit;
    - font hashes.
 
-## Navigation and forms
+## Layout standard v2 and forms
 
-Three rules, for every Oni app:
+The rules, sizes and open questions are in [LAYOUT-V2.md](LAYOUT-V2.md). In short, for every Oni app (OniLauncher is exempt):
 
-1. Navigation buttons sit at the bottom of the screen. Only tabs sit at the top. A button inside page content stays a `HudButton` where that content puts it. `HudActionBar` is unchanged.
-2. The bottom bar is two commands, three at most. The card is the OniFit command: a chamfered panel (`hudPanel`, so glass and Shadow follow the theme), a theme-colour bar on the start edge (4dp, `Tokens.Space.S4`), `[ LABEL ]` in header type, and a smaller subtitle in data type. Pressing it latches, haptics and pulses the header glitch, the same `hudPress(..., pulseGlitch = true)` path as `HudButton`.
+1. Three kinds of button. **Tabs** (top, `HudNavTabs`, fixed look, Settings is always the last tab at the far right: a full `SETTINGS` tab with four tabs or fewer, a square 3-bar icon tab with more). **Action buttons** (bottom, `HudDock`, fixed card, at most **3**, only the size scales). **In-window buttons** (`HudWindowButton`, the launcher's style, Segmented when none: never a plain box).
+2. The dock card is the OniFit command: a chamfered panel (`hudPanel`), a theme-colour bar on the start edge, `[ LABEL ]`, the `hudPress(..., pulseGlitch = true)` path. Back is lower right and asks first when the page was edited (`rememberHudBackGuard`). **Cancel is retired**: `HudDock` rejects an action labelled Cancel; Back replaces it. **The slots are fixed and apps cannot reorder them**: the far right is always Back (edit and detail screens, `HudDockEnd.Back`) or More (main screens, `HudDockEnd.More`); with two buttons the primary is left, with three the secondary is left and the primary is the center. Use `HudEditDock` (`[ DELETE ] [ SAVE ] [ BACK ]`, or `[ SAVE ] [ BACK ]`) on every create/edit form and `HudMainDock` (`[ CREATE ] [ MORE ]`, `[ SEARCH ] [ CREATE ] [ MORE ]`) on main screens. A tab-less app's Settings button is the secondary (`hudSettingsAction`) and counts toward the 3.
 3. Every field in a form starts at the same x. Labels sit in a fixed column, so a short label (`END`) and a long one (`LOCATION`) don't push the fields apart. A second label and field on one row (`START` date beside `TIME`) uses a second fixed column, and that pair lines up on every row.
 
-`HudBottomBar` (and `HudBottomActions`, the same bar) rejects any count other than 2 or 3 with `IllegalArgumentException` (`requireHudBottomCount`). A lone command is `HudBottomCommand` with no bar. `compact = true` is the short card (52dp: the 48dp touch height plus 4dp) for a form's SAVE / CANCEL row; the full card is 76dp (the 64dp list row plus 12dp). The bar adds the action gutter on the sides and 16dp above the navigation-bar inset. Pass `windowInsets = WindowInsets(0.dp)` only when the screen already consumed that inset.
-
-The card does not follow `ButtonStyle`. Classic, Terminal and Segmented still apply to `HudButton` and `HudTab`. Bottom commands are one shape in every app.
-
 ```kotlin
-HudBottomBar(listOf(
-    HudBottomAction("Cancel", CybrTheme.tokens.colors.red, onCancel),
-    HudBottomAction("Save", CybrTheme.tokens.colors.green, onSave),
-), compact = true)
+val back = rememberHudBackGuard(dirty = draft != saved, onBack = onLeave)
+HudEditDock(onSave = onSave, back = back, onDelete = onDelete)        // [ DELETE ] [ SAVE ] [ BACK ]
+HudMainDock(HudDockAction("Create", colors.green, onCreate), onMore = onMore,
+    secondary = HudDockAction("Search", colors.cyan, onSearch))      // [ SEARCH ] [ CREATE ] [ MORE ]
 ```
+
+`HudDock` takes `end`, `primary` and `secondary` slots rather than a list, so there is no fourth button and no way to reorder them. A secondary without a primary, and a primary or secondary named Back, More or Cancel, throw `IllegalArgumentException`. The older `HudBottomBar` (2 or 3 tall cards with a subtitle, `compact = true` for the form row) is deprecated but unchanged.
 
 `HudForm` publishes one pair of widths (`LocalHudFormMetrics`). The defaults are the 104dp action slot and the 72dp menu slot (`HudFormDefaults`). Override either for that form. `HudFormRow` puts the field after the first column. Pass `label2` and `field2` together for the second pair. Give `HudTextField` no label of its own, or the column and the field each draw one.
 
@@ -368,9 +366,9 @@ recomposes immediately when it changes. `CybrTheme` keeps working unchanged (Red
 
 `ButtonStyle` is `Classic` (today's `[ LABEL ]` button and chamfered tab), `Terminal` (`> LABEL`
 in JetBrains Mono over a 1dp underline) or `Segmented` (one chamfered strip). `ButtonSize` is
-`Regular` (today's 40dp button, 36dp tab) or `Compact` (28dp chrome). The kit default is Classic
-and Regular: the same bracket label, the same heights, the same padding and the same type as the
-current controls. `CybrTheme` and `ChromekitTheme` provide `LocalButtonStyle` and
+`Regular` (today's 40dp button, 36dp tab) or `Compact` (28dp chrome). With v1.5.0 (layout standard v2, in-window buttons) the unstored default is Segmented and Regular;
+Classic + Regular is still today's bracket label with the same heights, padding and type. Tabs and the
+bottom dock do not follow the style (`HudNavTabs`, `HudDock`). `CybrTheme` and `ChromekitTheme` provide `LocalButtonStyle` and
 `LocalButtonSize`. `HudButton`, `HudTab` and the action bar read them. A row of buttons is
 `HudButtonRow`; a tab bar is `HudTabRow`. Under Classic and Terminal those rows stay separate
 controls with the usual gap. Under Segmented they merge into one strip (the same drawing as
@@ -429,8 +427,8 @@ Tab slots use `tabLayoutHeight`: at least the 48dp touch target, taller only whe
 is 28dp. Terminal and Segmented at Regular grow to the 40dp button chrome. The chrome is a
 minimum, so a long label can grow it; Classic + Regular keeps the exact 36dp height.
 
-An app can set a different unstored default without changing the kit default. The launcher wants
-Segmented for itself:
+An app can set a different unstored default without changing the kit default (for example Classic
+for an app that wants the old look). The launcher passes Segmented for itself:
 
 ```kotlin
 ChromekitTheme(defaultButtonStyle = ButtonStyle.Segmented) { /* launcher UI */ }
@@ -438,8 +436,8 @@ ChromekitTheme(defaultButtonStyle = ButtonStyle.Segmented) { /* launcher UI */ }
 ChromekitThemeState.get(context, allowDebug = BuildConfig.DEBUG, defaultButtonStyle = ButtonStyle.Segmented)
 ```
 
-A stored id wins. A later `get` that passes Classic does not clear a Segmented default already
-noted, and an unknown stored id falls back to Classic or Regular, not to the app default.
+A stored id wins. A later `get` that passes anything but the kit default (Segmented) replaces the
+unstored default, and an unknown stored id falls back to Classic or Regular, not to the app default.
 `useButtonStyle` / `useButtonSize` persist the choice and, while following the launcher, copy the
 launcher's look and break away, the same as `useGlass`.
 
