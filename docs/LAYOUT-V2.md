@@ -176,14 +176,14 @@ each row, the active theme's row selected (cyan fill, 4dp cyan bar), no card, bo
   no border, no chamfer, no card fill, no spacing between rows.
 - Separator: `HudSeparator` = 1dp `redDeep` line (`HudRule`), **full width, edge to edge** (no inset, ignores page gutters),
   drawn below every row including the last. No line above the first row.
-- Row: at least `LIST_ROW_MIN_HEIGHT_DP` (64); horizontal padding `Space.GUTTER` (12); title (body), optional subtitle (data, muted,
-  at most one line), optional trailing content (checkbox, time, chevron). Tap highlights the row (press fill, no glow, no glitch);
-  selected row uses the `cyanDeep` fill and a cyan 4dp start bar.
-- Subtitles (message previews) are one line (`maxLines = 1`, `softWrap = false`). The kit never draws an ellipsis (check_standard); an app that wants one trims the string itself.
+- Row: at least `LIST_ROW_MIN_HEIGHT_DP` (64); `compact = true` uses `HUD_LIST_ROW_COMPACT_HEIGHT_DP` (36). Horizontal padding `Space.GUTTER` (12); title (body), optional subtitle (data, muted,
+  at most one line), optional trailing content (checkbox, time, chevron). `trailing` is a `RowScope`, so several trailing slots sit in one row. Tap or long-press (`onClick`, `onLongClick`) highlights the row (press fill, no glow, no glitch);
+  selected row uses the `cyanDeep` fill and a cyan 4dp start bar. `onClick` stays the last parameter.
+- Subtitles (message previews) are one line (`maxLines = 1`, `softWrap = false`). The default still clips without an ellipsis; `subtitleEllipsis = true` draws `TextOverflow.Ellipsis` (allowed in `HudList.kt` only; buttons and tabs still never truncate).
 - 1.5.1 list options: `HudList(state = ..., scrollbar = true)` (hoisted `LazyListState`; thin themed scrollbar, hidden when everything fits).
   1.5.2 exposes that thumb as `Modifier.hudScrollbar(state: LazyListState)`; `HudList` uses it internally, and an app can put it on any `LazyColumn` that owns the same state.
   `HudListRow(leading = { avatar })` keeps the avatar inside the row and inside the press fill. `dimmed = true` is a muted row that still takes taps
-  (archived, read-only); `enabled = false` is the one that ignores them.
+  (archived, read-only); `enabled = false` is the one that ignores them. 1.5.2 also adds `onLongClick`, `subtitleEllipsis`, `compact`, and a `RowScope` `trailing`.
 - Grids of boxes (cards, tiles) are not lists and are not allowed for list data. Settings sections use `HudRule` headings, not boxes.
 
 ## 7. Forms
@@ -192,12 +192,13 @@ each row, the active theme's row selected (cyan fill, 4dp cyan bar), no card, bo
   (default column 104dp = `ACTION_SLOT_DP`; second pair column 72dp = `MENU_SLOT_DP`).
 - A form scrolls above the dock. The form's dock is `HudEditDock`: `[ DELETE ] [ SAVE ] [ BACK ]` or `[ SAVE ] [ BACK ]`, with no Cancel. Per-field helpers are in-window buttons.
 
-Multi-line fields (1.5.1): `HudTextField(minLines, maxLines)` grows between the two; the label stays at the top. Previews: `docs/layout-v2/text-field-multiline.png`.
+Multi-line fields (1.5.1): `HudTextField(minLines, maxLines)` grows between the two. The form label is vertically centred by default (so existing single-line rows do not move);
+`HudFormRow(..., labelTop = true)` (1.5.2) top-aligns the label with a multiline field. Previews: `docs/layout-v2/text-field-multiline.png`, `form-row-label-top.png`.
 
 ## 8. Color, type, motion
 
 No new tokens. Dock and tabs use the same press model as before. Reduce-motion is honoured by the existing press/glitch code.
-No raw hex, no white (except the error token), no `TextOverflow.Ellipsis` in shared HUD files (CI `check_standard`).
+No raw hex, no white (except the error token). Buttons and tabs never use `TextOverflow.Ellipsis` (CI `check_standard`); the one exception is the opt-in `HudListRow(subtitleEllipsis = true)` subtitle.
 
 ## 9. Exceptions
 
@@ -241,7 +242,7 @@ Robolectric tests (`demo/app/src/test`, `LayoutV2Test`): rendered dock cards equ
 `[ SEARCH ] [ CREATE ] [ MORE ]` with More flush to the right gutter; edit dock is `[ DELETE ] [ SAVE ] [ BACK ]` / `[ SAVE ] [ BACK ]` with Back flush right;
 tab-less app has Settings flush left and More flush right; Back/More/Cancel as actions throw; clean Back leaves, dirty Back shows the confirmation and Keep/Discard behave;
 Settings tab is the far-right tab under Classic, Terminal and Segmented launcher styles; hamburger tab is 48dp; separators are full width and rows
-have no gap; (1.5.1, `LayoutV151Test`) 3 page tabs + SETTINGS and 3-button docks never clip a label at 280..411dp (the text's own width is compared with the room its box gave it), the More menu opens above the dock and its items run, tabs expose Role.Tab and selected, theme rows run edge to edge. They also write the previews in `docs/layout-v2/`. (1.5.2, `LayoutV152Test`) the More menu fill is a raised surface against the page, `fillCell` keypad keys share a row, `Modifier.hudScrollbar` draws on a plain `LazyColumn`, and the time picker does not clip at 360 or 411dp (previews `time-picker-360.png`, `time-picker-411.png`, `window-buttons-fill-cell.png`).
+have no gap; (1.5.1, `LayoutV151Test`) 3 page tabs + SETTINGS and 3-button docks never clip a label at 280..411dp (the text's own width is compared with the room its box gave it), the More menu opens above the dock and its items run, tabs expose Role.Tab and selected, theme rows run edge to edge. They also write the previews in `docs/layout-v2/`. (1.5.2, `LayoutV152Test`) the More menu fill is a raised surface against the page, `fillCell` keypad keys share a row, `Modifier.hudScrollbar` draws on a plain `LazyColumn`, the time picker does not clip at 360 or 411dp, list rows support long-press / compact / subtitle ellipsis / trailing slots, and `HudFormRow(labelTop = true)` top-aligns a multiline field (previews `time-picker-360.png`, `time-picker-411.png`, `window-buttons-fill-cell.png`, `list-row-compact-ellipsis-trailing.png`, `form-row-label-top.png`).
 
 ## 12. Decisions and ambiguities
 

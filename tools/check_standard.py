@@ -16,7 +16,8 @@ chromekit.json, "check" section (paths relative to the repo root):
       "generated": [...],           # generated token files (skipped)
       "exceptions": [[path_regex, line_regex, reason], ...],   # named exceptions
       # compose only:
-      "hud": [...],                 # shared HUD files: indication = null allowed, no TextOverflow.Ellipsis,
+      "hud": [...],                 # shared HUD files: indication = null allowed, no TextOverflow.Ellipsis
+                                   # (except the opt-in list subtitle in HudList.kt),
                                     # cut outlines from the shared double-cut outline only
       "outlines": [...],            # both profiles, optional: more files whose paths must come from a
                                     # double-cut corners array (e.g. a Views app's frame and icon shapes)
@@ -41,7 +42,8 @@ Compose profile fails on (UI standard v1.1 "Enforcement", still current; the v2 
     "outlines" files: every cut outline is built from the points of the shared double-cut outline
     (Hud.kt opposingChamferOutline, or the app's corners array), so no single-corner cut can creep
     back in;
-  - TextOverflow.Ellipsis in the shared buttons and tabs (the "hud" files);
+  - TextOverflow.Ellipsis in the shared buttons and tabs (the "hud" files, except the opt-in
+    subtitle ellipsis in HudList.kt);
   - indication = null outside the shared press modifier (the "hud" files);
   - shadow() used as a glow (Modifier.shadow, setShadowLayer);
   - FontFamily.Monospace (the data font is the bundled JetBrains Mono);
@@ -154,7 +156,8 @@ def check_compose(root: Path, c: dict, files: list) -> list:
                 problems.append(f"{rel}:{n}: panel and tab outlines are straight lines (square or 45° cuts), never curves: {line.strip()}")
             if rel in outlines and path.suffix == ".kt" and HAND_PATH.search(code):
                 problems.append(f"{rel}:{n}: {HAND_PATH_WHY}: {line.strip()}")
-            if rel in hud and "TextOverflow.Ellipsis" in code:
+            # buttons and tabs never truncate; HudListRow may draw an opt-in subtitle ellipsis
+            if rel in hud and "TextOverflow.Ellipsis" in code and not rel.endswith("/HudList.kt"):
                 problems.append(f"{rel}:{n}: buttons and tabs are never truncated: {line.strip()}")
     return problems
 
