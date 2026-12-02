@@ -59,7 +59,7 @@ class ThemeSettingsTest {
 
         assertEquals("green", resolveTheme("green", true, null).theme.id)
         assertEquals("red", resolveTheme(null, true, null).theme.id)
-        assertEquals(ButtonStyle.Classic, r.buttonStyle)
+        assertEquals(ButtonStyle.WINDOW_FALLBACK, r.buttonStyle)
         assertEquals(ButtonSize.Regular, r.buttonSize)
         assertEquals(ButtonStyle.WINDOW_FALLBACK, local.buttonStyle)
     }

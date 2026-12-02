@@ -162,7 +162,7 @@ class HeaderDividerShotTest {
             }
         }
         assertEquals(0, g.pulses)
-        rule.onNodeWithText("[ RUN ]").performClick()
+        rule.onNodeWithText("RUN").performClick()
         rule.waitForIdle()
         assertEquals(1, g.pulses)
     }

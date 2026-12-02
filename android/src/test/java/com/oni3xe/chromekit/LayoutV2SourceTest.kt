@@ -48,6 +48,30 @@ class LayoutV2SourceTest {
         assertTrue(w.contains("HudButtonRow(buttons"))
     }
 
+    @Test fun editDockPutsSaveInThePrimarySlotDeleteInTheSecondAndBackAtTheEnd() {
+        val body = code(src("HudDock.kt")).substringAfter("fun HudEditDock(")
+        assertTrue(body.contains("end = HudDockEnd.Back(back)"))
+        assertTrue(body.contains("primary = HudDockAction(\"Save\""))
+        assertTrue(body.contains("secondary = onDelete?.let { HudDockAction(\"Delete\""))
+        assertFalse("no Cancel", body.contains("Cancel"))
+    }
+
+    @Test fun mainDockPutsMoreAtTheEnd() {
+        val body = code(src("HudDock.kt")).substringAfter("fun HudMainDock(")
+        assertTrue(body.contains("HudDock(HudDockEnd.More(onMore), modifier, primary, secondary"))
+    }
+
+    @Test fun theDockTakesSlotsNotAList() {
+        val sig = code(src("HudDock.kt")).substringAfter("fun HudDock(").substringBefore(") {")
+        assertTrue(sig.contains("end: HudDockEnd"))
+        assertTrue(sig.contains("primary: HudDockAction?"))
+        assertTrue(sig.contains("secondary: HudDockAction?"))
+        assertFalse("an ordered list would let apps reorder", sig.contains("List<"))
+        assertFalse(sig.contains("onSettings"))
+        // the order is built from hudDockSlots, never from the caller
+        assertTrue(code(src("HudDock.kt")).substringAfter("fun HudDock(").contains("hudDockSlots(primary != null, secondary != null)"))
+    }
+
     @Test fun oldBottomBarIsDeprecatedNotRemoved() {
         val s = src("HudBottom.kt")
         assertTrue(s.contains("fun HudBottomBar("))

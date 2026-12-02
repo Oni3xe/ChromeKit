@@ -23,6 +23,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -41,6 +42,10 @@ import com.oni3xe.chromekit.HUD_BACK_CONFIRM_TITLE
 import com.oni3xe.chromekit.HudBackConfirmPanel
 import com.oni3xe.chromekit.HudDock
 import com.oni3xe.chromekit.HudDockAction
+import com.oni3xe.chromekit.HudDockEnd
+import com.oni3xe.chromekit.HudMainDock
+import com.oni3xe.chromekit.hudSettingsAction
+import com.oni3xe.chromekit.HudEditDock
 import com.oni3xe.chromekit.HudForm
 import com.oni3xe.chromekit.HudFormRow
 import com.oni3xe.chromekit.HudHeader
@@ -91,53 +96,121 @@ class LayoutV2Test {
     private fun tall(b: DpRect) = (b.bottom.value - b.top.value).toDouble()
     private fun bounds(tag: String) = rule.onNodeWithTag(tag).getUnclippedBoundsInRoot()
 
+    private val noInset = WindowInsets(0.dp)
+
     @Composable
-    private fun dockActions(n: Int): List<HudDockAction> {
-        val c = listOf("Create", "Today", "More", "Search", "Share")
-        val k = CybrTheme.tokens.colors
-        val colors = listOf(k.green, k.cyan, k.gold, k.cyan, k.gold)
-        return List(n) { HudDockAction(c[it], colors[it], {}) }
+    private fun act(label: String) = HudDockAction(
+        label, CybrTheme.tokens.colors.let { if (label == "Create") it.green else it.cyan }, {},
+    )
+
+    @Test fun twoButtonsArePrimaryLeftMoreRight() = twoCase()
+    @Test fun threeButtonsAreSecondaryLeftPrimaryCenterMoreRight() = threeCase()
+
+    private fun twoCase() {
+        rule.setContent { CybrTheme { Box(Modifier.width(360.dp)) { HudMainDock(act("Create"), onMore = {}, windowInsets = noInset) } } }
+        rule.waitForIdle()
+        val c = rule.onNodeWithContentDescription("Create").getUnclippedBoundsInRoot()
+        val m = rule.onNodeWithContentDescription("More").getUnclippedBoundsInRoot()
+        val metrics = hudDockMetrics(2, 360f)
+        assertTrue("[CREATE][MORE]", c.right.value <= m.left.value)
+        assertEquals(metrics.buttonWidthDp.toDouble(), wide(c), 0.6)
+        assertEquals(wide(c), wide(m), 0.6)
+        assertEquals(metrics.touchHeightDp.toDouble(), tall(c), 0.6)
+        assertEquals(Tokens.Layout.ACTION_GUTTER_DP.toDouble(), c.left.value.toDouble(), 0.6)
+        assertEquals((360 - Tokens.Layout.ACTION_GUTTER_DP).toDouble(), m.right.value.toDouble(), 0.6)
     }
 
-    @Test fun dockOfTwoMatchesTheMetrics() = dockCase(2)
-    @Test fun dockOfThreeMatchesTheMetrics() = dockCase(3)
-    @Test fun dockOfFourMatchesTheMetrics() = dockCase(4)
-    @Test fun dockOfFiveMatchesTheMetrics() = dockCase(5)
-
-    private fun dockCase(n: Int) {
-        run {
-            rule.setContent {
-                CybrTheme {
-                    Box(Modifier.width(360.dp).testTag("dock")) {
-                        HudDock(dockActions(n), windowInsets = WindowInsets(0.dp))
-                    }
-                }
-            }
-            rule.waitForIdle()
-            val m = hudDockMetrics(n, 360f)
-            val first = rule.onNodeWithContentDescription("Create").getUnclippedBoundsInRoot()
-            assertEquals("count $n width", m.buttonWidthDp.toDouble(), wide(first), 0.6)
-            assertEquals("count $n slot height", m.touchHeightDp.toDouble(), tall(first), 0.6)
-            assertTrue("a strip, not a box", wide(first) / m.heightDp >= 1.2)
+    private fun threeCase() {
+        rule.setContent {
+            CybrTheme { Box(Modifier.width(360.dp)) { HudMainDock(act("Create"), onMore = {}, secondary = act("Search"), windowInsets = noInset) } }
         }
+        rule.waitForIdle()
+        val s = rule.onNodeWithContentDescription("Search").getUnclippedBoundsInRoot()
+        val c = rule.onNodeWithContentDescription("Create").getUnclippedBoundsInRoot()
+        val m = rule.onNodeWithContentDescription("More").getUnclippedBoundsInRoot()
+        val metrics = hudDockMetrics(3, 360f)
+        assertTrue("[SEARCH][CREATE][MORE]", s.right.value <= c.left.value && c.right.value <= m.left.value)
+        assertEquals(metrics.buttonWidthDp.toDouble(), wide(c), 0.6)
+        assertEquals(wide(s), wide(c), 0.6)
+        assertEquals(wide(c), wide(m), 0.6)
+        assertEquals(metrics.touchHeightDp.toDouble(), tall(s), 0.6)
+        assertTrue("a strip, not a box", wide(c) / metrics.heightDp >= 1.2)
+        assertEquals((360 - Tokens.Layout.ACTION_GUTTER_DP).toDouble(), m.right.value.toDouble(), 0.6)
     }
 
-    @Test fun settingsIsLowerLeftAndBackLowerRight() {
+    private fun failsWith(text: String, content: @Composable () -> Unit) {
+        val thrown = runCatching { rule.setContent { CybrTheme { content() } } }.exceptionOrNull()
+        var cause = thrown
+        var found = false
+        while (cause != null) {
+            if (cause is IllegalArgumentException && cause.message?.contains(text) == true) found = true
+            cause = cause.cause
+        }
+        assertTrue("expected '$text', got $thrown", found)
+    }
+
+    @Test fun cancelIsRejected() = failsWith("Cancel is retired") {
+        HudDock(HudDockEnd.More {}, primary = HudDockAction("Cancel", CybrTheme.tokens.colors.red, {}), windowInsets = noInset)
+    }
+
+    @Test fun backAsAnActionIsRejected() = failsWith("far-right slot") {
+        HudDock(HudDockEnd.More {}, primary = HudDockAction("Back", CybrTheme.tokens.colors.red, {}), windowInsets = noInset)
+    }
+
+    @Test fun moreAsAnActionIsRejected() = failsWith("far-right slot") {
+        HudDock(HudDockEnd.Back(rememberHudBackGuard(false, {}, systemBack = false)), primary = HudDockAction("More", CybrTheme.tokens.colors.cyan, {}), windowInsets = noInset)
+    }
+
+    @Test fun secondaryWithoutPrimaryIsRejected() = failsWith("needs a primary") {
+        HudDock(HudDockEnd.More {}, secondary = HudDockAction("Search", CybrTheme.tokens.colors.cyan, {}), windowInsets = noInset)
+    }
+
+    @Test fun editDockLaysOutDeleteSaveBackLeftToRight() {
         rule.setContent {
             CybrTheme {
                 val back = rememberHudBackGuard(dirty = false, onBack = {}, systemBack = false)
+                Box(Modifier.width(360.dp)) { HudEditDock(onSave = {}, back = back, onDelete = {}, windowInsets = noInset) }
+            }
+        }
+        rule.waitForIdle()
+        val d = rule.onNodeWithContentDescription("Delete").getUnclippedBoundsInRoot()
+        val s = rule.onNodeWithContentDescription("Save").getUnclippedBoundsInRoot()
+        val b = rule.onNodeWithContentDescription("Back").getUnclippedBoundsInRoot()
+        assertTrue("Delete | Save | Back", d.right.value <= s.left.value && s.right.value <= b.left.value)
+        assertEquals((360 - Tokens.Layout.ACTION_GUTTER_DP).toDouble(), b.right.value.toDouble(), 0.6)
+        assertEquals(Tokens.Layout.ACTION_GUTTER_DP.toDouble(), d.left.value.toDouble(), 0.6)
+    }
+
+    @Test fun editDockWithoutDeleteIsSaveLeftBackRight() {
+        rule.setContent {
+            CybrTheme {
+                val back = rememberHudBackGuard(dirty = false, onBack = {}, systemBack = false)
+                Box(Modifier.width(360.dp)) { HudEditDock(onSave = {}, back = back, windowInsets = noInset) }
+            }
+        }
+        rule.waitForIdle()
+        val s = rule.onNodeWithContentDescription("Save").getUnclippedBoundsInRoot()
+        val b = rule.onNodeWithContentDescription("Back").getUnclippedBoundsInRoot()
+        assertTrue(s.right.value <= b.left.value)
+        assertEquals(Tokens.Layout.ACTION_GUTTER_DP.toDouble(), s.left.value.toDouble(), 0.6)
+        rule.onAllNodesWithContentDescription("Delete").assertCountEquals(0)
+    }
+
+    @Test fun tabLessAppHasSettingsLowerLeftAndMoreFarRight() {
+        rule.setContent {
+            CybrTheme {
                 Box(Modifier.width(360.dp)) {
-                    HudDock(dockActions(1), onSettings = {}, back = back, windowInsets = WindowInsets(0.dp))
+                    HudMainDock(act("Create"), onMore = {}, secondary = hudSettingsAction {}, windowInsets = noInset)
                 }
             }
         }
         rule.waitForIdle()
         val s = rule.onNodeWithContentDescription("Settings").getUnclippedBoundsInRoot()
         val c = rule.onNodeWithContentDescription("Create").getUnclippedBoundsInRoot()
-        val b = rule.onNodeWithContentDescription("Back").getUnclippedBoundsInRoot()
-        assertTrue(s.right.value <= c.left.value && c.right.value <= b.left.value)
+        val m = rule.onNodeWithContentDescription("More").getUnclippedBoundsInRoot()
+        assertTrue(s.right.value <= c.left.value && c.right.value <= m.left.value)
         assertEquals(Tokens.Layout.ACTION_GUTTER_DP.toDouble(), s.left.value.toDouble(), 0.6)
-        assertEquals((360 - Tokens.Layout.ACTION_GUTTER_DP).toDouble(), b.right.value.toDouble(), 0.6)
+        assertEquals((360 - Tokens.Layout.ACTION_GUTTER_DP).toDouble(), m.right.value.toDouble(), 0.6)
     }
 
     @Test fun cleanBackLeaves() {
@@ -145,7 +218,7 @@ class LayoutV2Test {
         rule.setContent {
             CybrTheme {
                 val back = rememberHudBackGuard(dirty = false, onBack = { left++ }, systemBack = false)
-                Box(Modifier.width(360.dp)) { HudDock(emptyList(), back = back, windowInsets = WindowInsets(0.dp)) }
+                Box(Modifier.width(360.dp)) { HudDock(HudDockEnd.Back(back), windowInsets = noInset) }
             }
         }
         rule.onNodeWithContentDescription("Back").performClick()
@@ -158,49 +231,62 @@ class LayoutV2Test {
         rule.setContent {
             CybrTheme {
                 val back = rememberHudBackGuard(dirty = true, onBack = { left++ }, systemBack = false)
-                Box(Modifier.width(360.dp)) { HudDock(emptyList(), back = back, windowInsets = WindowInsets(0.dp)) }
+                Box(Modifier.width(360.dp)) { HudDock(HudDockEnd.Back(back), windowInsets = noInset) }
             }
         }
         rule.onNodeWithContentDescription("Back").performClick()
         rule.onNodeWithText(HUD_BACK_CONFIRM_TITLE.uppercase()).assertExists()
         rule.runOnIdle { assertEquals(0, left) }
-        rule.onNodeWithText("[ KEEP EDITING ]").performClick()
+        rule.onNodeWithText("KEEP EDITING").performClick()
         rule.onAllNodesWithText(HUD_BACK_CONFIRM_TITLE.uppercase()).assertCountEquals(0)
         rule.runOnIdle { assertEquals(0, left) }
         rule.onNodeWithContentDescription("Back").performClick()
-        rule.onNodeWithText("[ DISCARD ]").performClick()
+        rule.onNodeWithText("DISCARD").performClick()
         rule.runOnIdle { assertEquals(1, left) }
     }
 
-    @Test fun settingsTabIsFirstUnderClassic() = tabsCase(ButtonStyle.Classic)
-    @Test fun settingsTabIsFirstUnderTerminal() = tabsCase(ButtonStyle.Terminal)
-    @Test fun settingsTabIsFirstUnderSegmented() = tabsCase(ButtonStyle.Segmented)
+    @Test fun settingsTabIsLastUnderClassic() = tabsCase(ButtonStyle.Classic)
+    @Test fun settingsTabIsLastUnderTerminal() = tabsCase(ButtonStyle.Terminal)
+    @Test fun settingsTabIsLastUnderSegmented() = tabsCase(ButtonStyle.Segmented)
 
     private fun tabsCase(style: ButtonStyle) {
         rule.setContent {
             CybrTheme(buttonStyle = style, buttonSize = ButtonSize.Compact) {
-                Box(Modifier.width(360.dp).testTag("tabs")) { NavTabs(4) }
+                Box(Modifier.width(360.dp).testTag("tabs")) { NavTabs(2) }
             }
         }
         rule.waitForIdle()
         val set = rule.onNodeWithContentDescription("Settings").getUnclippedBoundsInRoot()
-        val first = rule.onNodeWithContentDescription("T0").getUnclippedBoundsInRoot()
-        assertTrue("$style: Settings is leftmost", set.right.value <= first.left.value)
+        val last = rule.onNodeWithContentDescription("T1").getUnclippedBoundsInRoot()
+        assertTrue("$style: Settings is the far-right tab", last.right.value <= set.left.value)
+        assertEquals("$style: Settings is the far-right tab", 360.0, set.right.value.toDouble(), 0.6)
         assertEquals("$style: touch height", Tokens.Layout.TAB_TOUCH_HEIGHT_DP.toDouble(), tall(set), 0.6)
+        rule.onNodeWithText("SETTINGS").assertExists()
     }
 
-    @Test fun hamburgerSettingsTabIsASquareTouchTarget() {
-        rule.setContent { CybrTheme { Box(Modifier.width(280.dp)) { NavTabs(4) } } }
-        rule.waitForIdle()
-        val set = rule.onNodeWithContentDescription("Settings").getUnclippedBoundsInRoot()
-        assertEquals(48.0, wide(set), 0.6)
-        rule.onAllNodesWithText("SET").assertCountEquals(0)
-    }
-
-    @Test fun compactTabsKeepTheSetLabel() {
+    @Test fun moreThanFourTabsMakeSettingsASquareIconAtTheFarRight() {
         rule.setContent { CybrTheme { Box(Modifier.width(360.dp)) { NavTabs(4) } } }
         rule.waitForIdle()
-        rule.onNodeWithText("SET").assertExists()
+        val set = rule.onNodeWithContentDescription("Settings").getUnclippedBoundsInRoot()
+        val last = rule.onNodeWithContentDescription("T3").getUnclippedBoundsInRoot()
+        assertEquals(48.0, wide(set), 0.6)
+        assertEquals(48.0, tall(set), 0.6)
+        assertTrue(last.right.value <= set.left.value)
+        rule.onAllNodesWithText("SETTINGS").assertCountEquals(0)
+    }
+
+    @Test fun windowButtonsDefaultToSegmentedNeverAPlainBox() {
+        rule.setContent { CybrTheme { Column { HudWindowButton("Pick date") {}; HudWindowButtonRow(listOf(HudRowButton("Pick time") {})) } } }
+        rule.waitForIdle()
+        rule.onNodeWithText("PICK DATE").assertExists()
+        rule.onNodeWithText("PICK TIME").assertExists()
+        rule.onAllNodesWithText("[ PICK DATE ]").assertCountEquals(0)
+    }
+
+    @Test fun windowButtonsFollowTheLauncherStyleWhenPresent() {
+        rule.setContent { CybrTheme(buttonStyle = ButtonStyle.Terminal) { HudWindowButton("Pick date") {} } }
+        rule.waitForIdle()
+        rule.onNodeWithText("> PICK DATE").assertExists()
     }
 
     @Test fun separatorIsFullWidthAndRowsHaveNoGap() {
@@ -224,7 +310,7 @@ class LayoutV2Test {
 
     // ---- screenshots -------------------------------------------------------------------------
 
-    @Test fun shotDock() = shot("dock-2-3-4-5.png") { DockBoard() }
+    @Test fun shotDock() = shot("dock-fixed-slots.png") { DockBoard() }
     @Test fun shotTabs() = shot("tabs-full-compact-hamburger.png") { TabsBoard() }
     @Test fun shotTabsIgnoreStyle() = shot("tabs-fixed-under-terminal-style.png") {
         CybrTheme(buttonStyle = ButtonStyle.Terminal, buttonSize = ButtonSize.Compact) { Box(Modifier.width(360.dp).background(CybrTheme.tokens.colors.bg).padding(12.dp)) { NavTabs(3) } }
@@ -240,7 +326,7 @@ class LayoutV2Test {
             Column(Modifier.fillMaxWidth()) {
                 HudHeader(title = { Text("// NEW EVENT", style = t.type.header, color = t.colors.red) }, status = {})
                 Spacer(Modifier.weight(1f))
-                HudDock(listOf(HudDockAction("Save", t.colors.green, {})), back = rememberHudBackGuard(true, {}, systemBack = false), windowInsets = WindowInsets(0.dp))
+                HudEditDock(onSave = {}, back = rememberHudBackGuard(true, {}, systemBack = false), windowInsets = WindowInsets(0.dp))
             }
             Box(Modifier.matchParentSize().background(t.colors.bg.copy(alpha = 0.6f)))
             Box(Modifier.align(Alignment.Center).padding(horizontal = 24.dp)) { HudBackConfirmPanel({}, {}) }
@@ -280,17 +366,25 @@ private fun Caption(text: String) {
 @Composable
 private fun DockBoard() {
     val c = CybrTheme.tokens.colors
+    val noInset = WindowInsets(0.dp)
+    fun a(label: String, color: androidx.compose.ui.graphics.Color) = HudDockAction(label, color, {})
     Column(Modifier.width(360.dp).background(c.bg).padding(bottom = 8.dp)) {
-        listOf(
-            2 to listOf("Create" to c.green, "Today" to c.cyan),
-            3 to listOf("Create" to c.green, "Today" to c.cyan, "More" to c.cyan),
-            4 to listOf("Create" to c.green, "Today" to c.cyan, "Search" to c.cyan, "Back" to c.red),
-            5 to listOf("Set" to c.cyan, "Create" to c.green, "Today" to c.cyan, "More" to c.cyan, "Back" to c.red),
-        ).forEach { (n, items) ->
-            val m = hudDockMetrics(n, 360f)
-            Caption("  $n BUTTONS  ${"%.0f".format(m.buttonWidthDp)} x ${"%.0f".format(m.heightDp)} DP")
-            HudDock(items.map { (l, col) -> HudDockAction(l, col, {}, shortLabel = mapOf("Create" to "New", "Today" to "Day")[l]) }, windowInsets = WindowInsets(0.dp))
-        }
+        val m2 = hudDockMetrics(2, 360f)
+        val m3 = hudDockMetrics(3, 360f)
+        Caption("  MAIN, 2: PRIMARY | MORE  ${"%.0f".format(m2.buttonWidthDp)} x ${"%.0f".format(m2.heightDp)} DP")
+        HudMainDock(a("Create", c.green), onMore = {}, windowInsets = noInset)
+        Caption("  MAIN, 3: SECONDARY | PRIMARY | MORE  ${"%.0f".format(m3.buttonWidthDp)} x ${"%.0f".format(m3.heightDp)} DP")
+        HudMainDock(a("Create", c.green), onMore = {}, secondary = a("Search", c.cyan), windowInsets = noInset)
+        Caption("  EDIT, 2: SAVE | BACK")
+        HudEditDock(onSave = {}, back = rememberHudBackGuard(false, {}, systemBack = false), windowInsets = noInset)
+        Caption("  EDIT, 3: DELETE | SAVE | BACK")
+        HudEditDock(onSave = {}, back = rememberHudBackGuard(false, {}, systemBack = false), onDelete = {}, windowInsets = noInset)
+        Caption("  TAB-LESS APP: SETTINGS | CREATE | MORE")
+        HudMainDock(a("Create", c.green), onMore = {}, secondary = hudSettingsAction {}, windowInsets = noInset)
+        Caption("  DETAIL SCREEN, 1 BUTTON: BACK")
+        HudDock(HudDockEnd.Back(rememberHudBackGuard(false, {}, systemBack = false)), windowInsets = noInset)
+        Caption("  MAIN, 3 ON A 320DP PHONE: BARE")
+        Box(Modifier.width(320.dp)) { HudMainDock(a("Create", c.green), onMore = {}, secondary = a("Search", c.cyan), windowInsets = noInset) }
     }
 }
 
@@ -298,14 +392,16 @@ private fun DockBoard() {
 private fun TabsBoard() {
     val c = CybrTheme.tokens.colors
     Column(Modifier.background(c.bg).padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Caption("  FULL  360DP  SET + 2 TABS")
+        Caption("  3 TABS: SETTINGS IS A FULL TAB (360DP)")
         Box(Modifier.width(360.dp).padding(horizontal = 12.dp)) { NavTabs(2) }
-        Caption("  COMPACT  360DP  SET + 4 TABS (OniTime)")
-        Box(Modifier.width(360.dp).padding(horizontal = 12.dp)) { NavTabs(4, selected = 1) }
-        Caption("  HAMBURGER  280DP  SET + 4 TABS")
-        Box(Modifier.width(280.dp).padding(horizontal = 12.dp)) { NavTabs(4, selected = 2) }
-        Caption("  SETTINGS SELECTED  360DP")
+        Caption("  4 TABS: STILL A FULL TAB (360DP)")
+        Box(Modifier.width(360.dp).padding(horizontal = 12.dp)) { NavTabs(3, selected = 1) }
+        Caption("  5 TABS: SQUARE 3-BAR TAB (360DP, OniTime)")
+        Box(Modifier.width(360.dp).padding(horizontal = 12.dp)) { NavTabs(4, selected = 2) }
+        Caption("  SETTINGS SELECTED, 5 TABS")
         Box(Modifier.width(360.dp).padding(horizontal = 12.dp)) { NavTabs(4, settingsSelected = true) }
+        Caption("  4 TABS ON A 320DP PHONE: ICON TO FIT")
+        Box(Modifier.width(320.dp).padding(horizontal = 12.dp)) { NavTabs(3) }
     }
 }
 
@@ -321,8 +417,10 @@ private fun TabbedScreen() {
         HudHeader(title = { Text("// ONITIME", style = t.type.header, color = t.colors.red) }, status = { Text("TUE 01 DEC", style = t.type.label, color = t.colors.cyan) })
         Box(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) { NavTabs(4, selected = 1) }
         HudList(sampleEvents, Modifier.weight(1f)) { (title, time) -> HudListRow(title, subtitle = time, trailing = { Text("OPEN", style = t.type.label, color = t.colors.cyan) }) }
-        HudDock(
-            listOf(HudDockAction("Create", t.colors.green, {}), HudDockAction("Today", t.colors.cyan, {}), HudDockAction("More", t.colors.cyan, {})),
+        HudMainDock(
+            primary = HudDockAction("Create", t.colors.green, {}),
+            onMore = {},
+            secondary = HudDockAction("Search", t.colors.cyan, {}),
             windowInsets = WindowInsets(0.dp),
         )
     }
@@ -334,7 +432,7 @@ private fun TablessScreen() {
     Column(Modifier.size(360.dp, 640.dp).background(t.colors.bg)) {
         HudHeader(title = { Text("// ONIDOCS", style = t.type.header, color = t.colors.red) }, status = {})
         HudList(listOf("Report.pdf" to "2.1 MB", "Notes.txt" to "4 KB", "Budget.xlsx" to "88 KB", "Plan.md" to "12 KB"), Modifier.weight(1f)) { (n, s) -> HudListRow(n, subtitle = s) }
-        HudDock(listOf(HudDockAction("Create", t.colors.green, {}), HudDockAction("More", t.colors.cyan, {})), onSettings = {}, windowInsets = WindowInsets(0.dp))
+        HudMainDock(HudDockAction("Create", t.colors.green, {}), onMore = {}, secondary = hudSettingsAction {}, windowInsets = WindowInsets(0.dp))
     }
 }
 
@@ -357,7 +455,7 @@ private fun FormScreenV2() {
             HudWindowButtonRow(listOf(HudRowButton("Pick date") {}, HudRowButton("Pick time") {}))
         }
         val back = rememberHudBackGuard(dirty = false, onBack = {}, systemBack = false)
-        HudDock(listOf(HudDockAction("Save", t.colors.green, {}), HudDockAction("Delete", t.colors.error, {})), back = back, windowInsets = WindowInsets(0.dp))
+        HudEditDock(onSave = {}, back = back, onDelete = {}, windowInsets = WindowInsets(0.dp))
     }
 }
 

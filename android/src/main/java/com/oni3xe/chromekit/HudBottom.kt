@@ -59,7 +59,7 @@ fun requireHudBottomCount(count: Int) {
 
 /**
  * Height of a [HudBottomCommand]. The full card is the list-row height plus 12dp (76). Compact,
- * the SAVE / CANCEL row, is the button touch height plus 4dp (52). Both are token sums.
+ * the SAVE / BACK row, is the button touch height plus 4dp (52). Both are token sums.
  */
 fun hudBottomCommandHeight(compact: Boolean): Dp = if (compact) {
     (Tokens.Layout.BUTTON_TOUCH_HEIGHT_DP + Tokens.Space.S4).dp
@@ -71,7 +71,7 @@ fun hudBottomCommandHeight(compact: Boolean): Dp = if (compact) {
  * One bottom command: chamfered panel ([hudPanel]), a [accent] bar on the start edge
  * ([Tokens.Space.S4]), `[ LABEL ]` in header type, and an optional smaller subtitle in data type.
  * [accent] is a theme colour (`CybrTheme.tokens.colors.green`, and so on). [compact] is the short
- * card for a form's SAVE / CANCEL row. Disabled draws the label, subtitle and accent in the
+ * card for a form's SAVE / BACK row. Disabled draws the label, subtitle and accent in the
  * disabled token. Pressed fills the panel, latches, ticks the keyboard haptic and pulses
  * [LocalHudGlitch]. [press] defaults to a live latch; pass [hudPressPreview] to pin a state.
  */
@@ -206,7 +206,7 @@ data class HudBottomAction(
  * at equal width, the action gap between them, the action gutter on the sides, and 16dp
  * ([Tokens.Space.S16]) above the navigation-bar [windowInsets]. Place it at the bottom of the
  * screen. Tabs stay at the top ([HudTabRow]). Anything else the count rejects: [requireHudBottomCount].
- * [compact] draws the short cards (a form's SAVE / CANCEL row) in the same style.
+ * [compact] draws the short cards (a form's SAVE / BACK row) in the same style.
  */
 @Deprecated(
     "Layout standard v2: use HudDock (compact, vertically scaling, Back with confirmation). Behaviour is unchanged.",

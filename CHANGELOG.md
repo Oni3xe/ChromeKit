@@ -7,20 +7,26 @@ unchanged, so apps keep `chromekit.version` at `1.2.0`; bump the submodule pin o
 sizes and open questions: [docs/LAYOUT-V2.md](docs/LAYOUT-V2.md). Previews: `docs/layout-v2/`.
 Every existing public function keeps its signature; two are deprecated (warning only).
 
-- Tabs (top). `HudNavTabs` puts a Settings tab on the left, then the page tabs. The look is fixed
-  (Classic, Regular) and ignores the launcher's button style. `hudNavTabLayout` picks Full (80dp tabs),
-  Compact (56dp, `SET`) or Hamburger (Settings becomes a 48dp three-bar icon tab); `hudNavTabMax` is the
-  tab limit. `HudTab`, `HudTabRow` and `HudButtonRow` are unchanged.
-- Action buttons (bottom). `HudDock` holds 1 to 5 buttons: an optional lower-left Settings button
-  (`onSettings`, for apps without tabs), the page's `HudDockAction`s, and an optional lower-right Back
-  (`back`). Same card as `HudBottomCommand`, no subtitle. The size changes with the count and scales
-  vertically: `hudDockMetrics` gives each card 30% of its width as height, clamped to 40..52dp (the touch
-  target stays 48dp), with three label tiers (`HudDockLabel`: `[ LABEL ]`, bare label, `shortLabel`).
+- Tabs (top). `HudNavTabs` puts the page tabs first and the Settings tab last, at the far right. The look is
+  fixed (Classic, Regular) and ignores the launcher's button style. With four tabs or fewer (Settings included)
+  Settings is a full `SETTINGS` tab; with more it is a small square 3-bar icon tab. `hudNavTabLayout` picks
+  Full, Compact or Hamburger (the icon); `hudNavTabMax` is the tab limit. `HudTab`, `HudTabRow` and
+  `HudButtonRow` are unchanged.
+- Action buttons (bottom), in fixed slots. `HudDock(end, primary, secondary)` holds at most 3 buttons. The
+  far-right slot is always `HudDockEnd.Back` (edit and detail screens, replaces Cancel) or `HudDockEnd.More`
+  (main screens); with two buttons the primary action is on the left, with three the secondary is left and the
+  primary is the center. The order is built by `hudDockSlots`, so apps cannot reorder it, and a primary or
+  secondary named Back, More or Cancel is rejected. `HudEditDock(onSave, back, onDelete?)` is
+  `[ DELETE ] [ SAVE ] [ BACK ]` or `[ SAVE ] [ BACK ]`; `HudMainDock(primary, onMore, secondary?)` is
+  `[ CREATE ] [ MORE ]` or `[ SEARCH ] [ CREATE ] [ MORE ]`. A tab-less app's lower-left Settings button is the
+  secondary (`hudSettingsAction`) and counts toward the 3. Same card as `HudBottomCommand`, no subtitle. The size
+  changes with the count and scales vertically: `hudDockMetrics` gives each card 30% of its width as height,
+  clamped to 40..52dp (the touch target stays 48dp), with three label tiers (`HudDockLabel`).
   `HudBottomBar` and `HudBottomActions` are deprecated (behaviour unchanged); `HudBottomCommand` is
   unchanged. The shared card is `HudCommandCard`.
 - Back with confirmation. `HudBackGuard` / `rememberHudBackGuard(dirty, onBack)`: Back leaves at once when
   nothing was edited and otherwise asks. The system back goes through the same guard. `HudBackConfirmDialog`
-  and `HudBackConfirmPanel` are the window (`[ KEEP EDITING ]`, `[ DISCARD ]`); `HudDock` hosts it.
+  and `HudBackConfirmPanel` are the window (`[ KEEP EDITING ]`, `[ DISCARD ]`); `HudDock` hosts it when its end is Back.
 - In-window buttons. `HudWindowButton` and `HudWindowButtonRow` are `HudButton` / `HudButtonRow` under the
   name of the third kind: they follow the launcher's style and size. **Behaviour change:** the style an app
   gets when no launcher style applies and the user never chose one is now Segmented

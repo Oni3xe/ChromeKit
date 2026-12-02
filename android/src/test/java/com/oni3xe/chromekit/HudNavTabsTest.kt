@@ -7,33 +7,50 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
 
-/** Layout standard v2: the Settings tab and the three tab-row modes. No Robolectric. */
+/** Layout standard v2: the Settings tab at the far right and the tab-row modes. No Robolectric. */
 class HudNavTabsTest {
     private fun avail(screen: Float) = screen - 2 * Tokens.Layout.ACTION_GUTTER_DP
 
-    @Test fun threeTabsPlusSettingsFitFullAt360() {
-        val l = hudNavTabLayout(2, avail(360f)) // Settings + 2 = 3: 3*80 + 2*8 = 256
-        assertEquals(HudNavTabMode.Full, l.mode)
+    @Test fun fourTabsOrFewerKeepASettingsLabel() {
+        for (pages in 1..3) {
+            val l = hudNavTabLayout(pages, avail(360f))
+            assertNull("$pages pages + Settings", l.settingsDp)
+            assertTrue(l.mode == HudNavTabMode.Full || l.mode == HudNavTabMode.Compact)
+            assertEquals(Tokens.Layout.TAB_WIDTH_DP, l.minTabDp)
+        }
+        assertEquals(HudNavTabMode.Full, hudNavTabLayout(2, avail(360f)).mode) // 3*80 + 2*8
+    }
+
+    @Test fun fourInTotalAt360IsCompactButStillLabelled() {
+        val l = hudNavTabLayout(3, avail(360f)) // 4*80 + 3*8 = 344 > 336; 4*80 + 3*4 = 332
+        assertEquals(HudNavTabMode.Compact, l.mode)
+        assertNull(l.settingsDp)
+        assertEquals(HUD_NAV_TAB_COMPACT_GAP_DP, l.gapDp)
+    }
+
+    @Test fun moreThanFourInTotalMakesSettingsTheSquareIcon() {
+        assertEquals(4, HUD_NAV_LABELLED_MAX)
+        for (pages in 4..5) for (screen in listOf(360f, 411f, 600f)) {
+            val l = hudNavTabLayout(pages, avail(screen))
+            assertEquals("$pages pages at $screen", HudNavTabMode.Hamburger, l.mode)
+            assertEquals(HUD_NAV_HAMBURGER_DP, l.settingsDp)
+        }
+        assertEquals(HUD_NAV_HAMBURGER_DP, Tokens.Layout.BUTTON_TOUCH_HEIGHT_DP) // square, 48 x 48
+    }
+
+    @Test fun roomyScreensGiveTheIconRowFullWidthPageTabs() {
+        // 600dp: 48 + 8 + 4*80 + 3*8 = 400 <= 576
+        val l = hudNavTabLayout(4, avail(600f))
         assertEquals(Tokens.Layout.TAB_WIDTH_DP, l.minTabDp)
         assertEquals(Tokens.Layout.TAB_GAP_DP, l.gapDp)
-        assertNull(l.settingsDp)
+        // 360dp, four page tabs: 56dp tabs
+        assertEquals(56, hudNavTabLayout(4, avail(360f)).minTabDp)
     }
 
-    @Test fun fourPlusSettingsIsCompactAt360() {
-        val l = hudNavTabLayout(4, avail(360f)) // N = 5: Full needs 5*80+4*8 = 432; Compact 5*56+4*4 = 296
-        assertEquals(HudNavTabMode.Compact, l.mode)
-        assertEquals(HUD_NAV_TAB_COMPACT_MIN_DP, l.minTabDp)
-        assertEquals(HUD_NAV_TAB_COMPACT_GAP_DP, l.gapDp)
-        assertNull(l.settingsDp)
-    }
-
-    @Test fun narrowScreenCollapsesSettingsToTheHamburger() {
-        // 280dp screen: available 256. Settings + 4 = 5 tabs need 296 compact; hamburger needs 48 + 4 + 4*48 + 3*4 = 256.
-        val l = hudNavTabLayout(4, avail(280f))
+    @Test fun fourDontFitLabelledOnANarrowScreenSoSettingsShrinksToTheIcon() {
+        val l = hudNavTabLayout(3, avail(320f)) // 4*80 + 3*4 = 332 > 296
         assertEquals(HudNavTabMode.Hamburger, l.mode)
         assertEquals(HUD_NAV_HAMBURGER_DP, l.settingsDp)
-        assertEquals(HUD_NAV_TAB_HAMBURGER_MIN_DP, l.minTabDp)
-        assertEquals(HUD_NAV_TAB_HAMBURGER_PAD_DP, l.padDp)
     }
 
     @Test fun tooManyTabsThrowWithTheMax() {
@@ -46,7 +63,7 @@ class HudNavTabsTest {
     }
 
     @Test fun maxPageTabsAtCommonWidths() {
-        assertEquals(5, hudNavTabMax(avail(360f))) // 48 + 5*48 + 5*4 = 308 <= 336; six need 360
+        assertEquals(5, hudNavTabMax(avail(360f))) // 48 + 4 + 5*48 + 4*4 = 308 <= 336; six need 360
         assertEquals(4, hudNavTabMax(avail(320f)))
         assertEquals(6, hudNavTabMax(avail(411f)))
     }
@@ -59,16 +76,6 @@ class HudNavTabsTest {
             val need = if (l.settingsDp != null) l.settingsDp + l.gapDp + tabs * l.minTabDp + (tabs - 1) * l.gapDp
             else n * l.minTabDp + (n - 1) * l.gapDp
             assertTrue("$screen/$tabs: need $need <= $a", need <= a)
-        }
-    }
-
-    @Test fun modesGetNarrowerAsTheScreenShrinks() {
-        val order = listOf(HudNavTabMode.Full, HudNavTabMode.Compact, HudNavTabMode.Hamburger)
-        var last = 0
-        for (screen in listOf(600f, 411f, 360f, 320f, 280f)) {
-            val m = hudNavTabLayout(4, avail(screen)).mode
-            assertTrue("$screen: $m", order.indexOf(m) >= last)
-            last = order.indexOf(m)
         }
     }
 
@@ -89,9 +96,17 @@ class HudNavTabsTest {
         assertFalse(Regex("""#[0-9A-Fa-f]{6}""").containsMatchIn(code))
     }
 
+    @Test fun settingsIsDrawnLastNotFirst() {
+        val src = listOf(
+            File("src/main/java/com/oni3xe/chromekit/HudNavTabs.kt"),
+            File("android/src/main/java/com/oni3xe/chromekit/HudNavTabs.kt"),
+        ).first { it.exists() }.readText()
+        val body = src.substringAfter("fun HudNavTabs(").substringBefore("\n}\n")
+        assertTrue(body.indexOf("tabs.forEach") in 0 until body.indexOf("HUD_SETTINGS_TAB_NAME, settingsSelected"))
+    }
+
     @Test fun settingsTabIsNamedSettings() {
         assertEquals("Settings", HUD_SETTINGS_TAB_NAME)
-        assertEquals("Set", HUD_SETTINGS_TAB_LABEL)
-        assertEquals(Tokens.Layout.BUTTON_TOUCH_HEIGHT_DP, HUD_NAV_HAMBURGER_DP)
+        assertEquals("Settings", HUD_SETTINGS_TAB_LABEL) // drawn in caps: SETTINGS
     }
 }

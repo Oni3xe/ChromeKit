@@ -186,8 +186,8 @@ val CybrcoreTokens = ChromekitTokens
 
 val LocalCybrTokens = staticCompositionLocalOf { ChromekitTokens }
 
-/** Button chrome for this subtree. [CybrTheme] provides it; the kit default is [ButtonStyle.Classic]. */
-val LocalButtonStyle = staticCompositionLocalOf { ButtonStyle.Classic }
+/** Button chrome for this subtree. [CybrTheme] provides it; the kit default is [ButtonStyle.WINDOW_FALLBACK] (Segmented). */
+val LocalButtonStyle = staticCompositionLocalOf { ButtonStyle.WINDOW_FALLBACK }
 
 /** Button and tab chrome size for this subtree. The kit default is [ButtonSize.Regular]. */
 val LocalButtonSize = staticCompositionLocalOf { ButtonSize.Regular }

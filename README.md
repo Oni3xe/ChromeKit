@@ -100,20 +100,19 @@ Every Oni app (OniLauncher is exempt) has exactly three kinds of button. The ful
 
 | Kind | Where | Look | Component |
 |---|---|---|---|
-| Tab | top | fixed Classic chamfered tab; the leftmost tab is always **Settings**, which shrinks to a 3-bar icon when space is short | `HudNavTabs` |
-| Action button | bottom | one fixed card (OniFit's); only the size changes, and it scales vertically so it is never a box; Back is lower right and asks first if something was edited | `HudDock`, `HudBackGuard` |
+| Tab | top | fixed Classic chamfered tab; **Settings** is always the far-right tab: a full `SETTINGS` tab with four tabs or fewer, a small square 3-bar icon with more | `HudNavTabs` |
+| Action button | bottom | one fixed card (OniFit's), at most 3 per screen; only the size changes, and it scales vertically so it is never a box. Fixed slots, apps cannot reorder: far right is always Back (edit/detail) or More (main); 2 buttons = primary left; 3 = secondary left, primary center. Back asks first if something was edited and replaces Cancel | `HudMainDock`, `HudEditDock`, `HudDock`, `HudBackGuard` |
 | In-window button | inside windows: dialogs, editing menus, the SMS message bar, calculator keys | the launcher's button style, **Segmented** when the launcher is absent | `HudWindowButton`, `HudWindowButtonRow` |
 
-Theme lives inside the Settings page (`ChromekitSettingsContent`). Apps without tabs put a Settings button at the lower left of the dock (`HudDock(onSettings = ...)`). Listed items are never boxes: `HudList` / `HudListRow` draw rows with a full-width thin separator under each. In a form, every field starts at the same x (`HudForm` / `HudFormRow`, see [docs/GUIDE.md](docs/GUIDE.md)).
+Theme lives inside the Settings page (`ChromekitSettingsContent`). Apps without tabs put a Settings button at the lower left of the dock (`HudMainDock(..., secondary = hudSettingsAction { ... })`). Listed items are never boxes: `HudList` / `HudListRow` draw rows with a full-width thin separator under each. In a form, every field starts at the same x (`HudForm` / `HudFormRow`, see [docs/GUIDE.md](docs/GUIDE.md)).
 
 ```kotlin
 @Composable
-fun LayoutV2Screen(events: List<String>, onCreate: () -> Unit, onLeave: () -> Unit) {
+fun LayoutV2Screen(events: List<String>, onCreate: () -> Unit, onMore: () -> Unit) {
     ChromekitTheme {
         val t = CybrTheme.tokens
         var tab by remember { mutableStateOf("Today") }
         var settings by remember { mutableStateOf(false) }
-        val back = rememberHudBackGuard(dirty = false, onBack = onLeave)   // dirty = true makes Back ask first
         Column(Modifier.fillMaxSize()) {
             HudHeader(title = { Text("// ONITIME", style = t.type.header, color = t.colors.red) }, status = {})
             HudNavTabs(
@@ -124,13 +123,13 @@ fun LayoutV2Screen(events: List<String>, onCreate: () -> Unit, onLeave: () -> Un
             )
             if (settings) ChromekitSettingsContent(modifier = Modifier.weight(1f))
             else HudList(events, Modifier.weight(1f)) { HudListRow(it, subtitle = "09:00") }
-            HudDock(listOf(HudDockAction("Create", t.colors.green, onCreate)), back = back)
+            HudMainDock(HudDockAction("Create", t.colors.green, onCreate), onMore = onMore)   // [ CREATE ] [ MORE ]
         }
     }
 }
 ```
 
-`HudDock` holds 1 to 5 buttons in total (Settings and Back included) and throws otherwise. This screen is compiled in the demo app ([`LayoutV2Example.kt`](demo/app/src/main/java/com/oni3xe/chromekit/demo/LayoutV2Example.kt)).
+The dock takes slots, not a list: `HudMainDock` is `[ CREATE ] [ MORE ]` (or with a `secondary`, `[ SEARCH ] [ CREATE ] [ MORE ]`) and `HudEditDock` is `[ DELETE ] [ SAVE ] [ BACK ]` / `[ SAVE ] [ BACK ]`; at most 3 buttons, far right always Back or More, order not changeable. Back asks first when the page has unsaved edits (`rememberHudBackGuard(dirty, onBack)`) and replaces Cancel. This screen is compiled in the demo app ([`LayoutV2Example.kt`](demo/app/src/main/java/com/oni3xe/chromekit/demo/LayoutV2Example.kt)).
 
 ### Moving from the 1.4.0 navigation standard
 

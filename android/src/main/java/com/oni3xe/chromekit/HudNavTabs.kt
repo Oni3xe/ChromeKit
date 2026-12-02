@@ -33,99 +33,109 @@ import com.oni3xe.chromekit.theme.CybrTheme
  * Layout standard v2, tabs (top). Tabs are one of the three button kinds and have one fixed look:
  * the Classic chamfered tab at Regular size. The launcher's button style (LocalButtonStyle /
  * LocalButtonSize) is for in-window buttons only and never reaches these tabs.
- * The leftmost tab is always Settings. When space is short the Settings tab shrinks to a 3-bar
- * (hamburger) icon. Theme lives inside the Settings page, see ChromekitSettingsContent.
+ * The Settings tab is always the last tab, at the far right. With four tabs or fewer (Settings
+ * included) it is a full tab labelled SETTINGS; with more than four it is a small square tab with a
+ * 3-bar (hamburger) icon. It also becomes the icon when even four labelled tabs do not fit the
+ * width. Theme lives inside the Settings page, see ChromekitSettingsContent.
  */
 
-/** How [HudNavTabs] lays the row out, widest to narrowest. */
+/** How [HudNavTabs] lays the row out. */
 enum class HudNavTabMode {
-    /** Every tab at least [Tokens.Layout.TAB_WIDTH_DP], label padding 20, gap 8. */
+    /** Settings is a full tab labelled SETTINGS; every tab at least [Tokens.Layout.TAB_WIDTH_DP], gap 8, padding 20. */
     Full,
 
-    /** Every tab at least [HUD_NAV_TAB_COMPACT_MIN_DP], label padding 8, gap 4. */
+    /** Settings is a full tab labelled SETTINGS; every tab at least 80dp, gap 4, padding 4. */
     Compact,
 
-    /** Settings is a 48dp 3-bar icon tab; the page tabs are at least [HUD_NAV_TAB_HAMBURGER_MIN_DP] (the touch target). */
+    /** Settings is a 48dp square tab with a 3-bar icon, at the far right. The page tabs share the rest. */
     Hamburger,
 }
 
-/** Narrowest page tab in [HudNavTabMode.Compact]. */
-const val HUD_NAV_TAB_COMPACT_MIN_DP = 56
+/** More tabs than this (Settings included) and Settings is the icon tab. */
+const val HUD_NAV_LABELLED_MAX = 4
 
-/** Gap between tabs in [HudNavTabMode.Compact] and [HudNavTabMode.Hamburger] (and after the hamburger icon). */
+/** Gap between tabs in [HudNavTabMode.Compact] and [HudNavTabMode.Hamburger]. */
 const val HUD_NAV_TAB_COMPACT_GAP_DP = 4
-
-/** Label padding of a tab in [HudNavTabMode.Compact]. */
-const val HUD_NAV_TAB_COMPACT_PAD_DP = 8
-
-/** Narrowest page tab in [HudNavTabMode.Hamburger]: the 48dp touch target. Label padding there is 4. */
-const val HUD_NAV_TAB_HAMBURGER_MIN_DP = Tokens.Layout.BUTTON_TOUCH_HEIGHT_DP
-
-/** Label padding of a tab in [HudNavTabMode.Hamburger]. */
-const val HUD_NAV_TAB_HAMBURGER_PAD_DP = Tokens.Space.S4
 
 /** The Settings tab in [HudNavTabMode.Hamburger]: a square touch target. */
 const val HUD_NAV_HAMBURGER_DP = Tokens.Layout.BUTTON_TOUCH_HEIGHT_DP
 
-/** Result of [hudNavTabLayout]. [widthDp] is the width every page tab gets when the row is evenly divided. */
+/** Narrowest page tab anywhere: the 48dp touch target. */
+const val HUD_NAV_TAB_HAMBURGER_MIN_DP = Tokens.Layout.BUTTON_TOUCH_HEIGHT_DP
+
+/** Label padding of a tab in the tightest [HudNavTabMode.Hamburger] tier. */
+const val HUD_NAV_TAB_HAMBURGER_PAD_DP = Tokens.Space.S4
+
+/** Result of [hudNavTabLayout]. */
 data class HudNavTabLayout(
     val mode: HudNavTabMode,
     val gapDp: Int,
     val padDp: Int,
-    /** Minimum width of a page tab (and of the Settings tab unless hamburger). */
+    /** Minimum width of a page tab (and of the Settings tab unless [settingsDp] is set). */
     val minTabDp: Int,
-    /** Width of the Settings tab, or null when it shares the row evenly with the others. */
+    /** Width of the icon Settings tab, or null when it is a labelled tab that shares the row evenly. */
     val settingsDp: Int?,
 )
 
-private fun fullNeeds(n: Int) = n * Tokens.Layout.TAB_WIDTH_DP + (n - 1) * Tokens.Layout.TAB_GAP_DP
-private fun compactNeeds(n: Int) = n * HUD_NAV_TAB_COMPACT_MIN_DP + (n - 1) * HUD_NAV_TAB_COMPACT_GAP_DP
+private fun labelledNeeds(n: Int, min: Int, gap: Int) = n * min + (n - 1) * gap
 
-/** Hamburger: the Settings icon, a gap, then [n] page tabs at the touch-target minimum. */
-private fun hamburgerNeeds(n: Int) =
-    HUD_NAV_HAMBURGER_DP + HUD_NAV_TAB_COMPACT_GAP_DP + n * HUD_NAV_TAB_HAMBURGER_MIN_DP + (n - 1) * HUD_NAV_TAB_COMPACT_GAP_DP
+/** The icon Settings tab, a gap, then [n] page tabs of [min] with [gap] between. */
+private fun iconNeeds(n: Int, min: Int, gap: Int) = HUD_NAV_HAMBURGER_DP + gap + n * min + (n - 1) * gap
+
+/** (min width, gap, padding) tiers tried for the page tabs next to the icon, roomiest first. */
+private val iconTiers = listOf(
+    Triple(Tokens.Layout.TAB_WIDTH_DP, Tokens.Layout.TAB_GAP_DP, Tokens.Layout.TAB_PADDING_H_MIN_DP),
+    Triple(56, HUD_NAV_TAB_COMPACT_GAP_DP, Tokens.Space.S8),
+    Triple(HUD_NAV_TAB_HAMBURGER_MIN_DP, HUD_NAV_TAB_COMPACT_GAP_DP, HUD_NAV_TAB_HAMBURGER_PAD_DP),
+)
 
 /**
  * Picks the tab-row mode for [pageTabs] page tabs plus the Settings tab in [availableDp] (the
- * header width minus both gutters). Full if everything fits at 80dp, else Compact at 56dp, else
- * Hamburger (Settings 48dp). Throws [IllegalArgumentException] if even Hamburger does not fit
- * ([hudNavTabMax] is the largest page-tab count that does).
+ * header width minus both gutters). Four tabs or fewer in total (Settings included) that fit at
+ * 80dp each: Full, then Compact (tighter gap and padding). More than four, or four that do not fit:
+ * Hamburger (Settings is the 48dp icon tab), with the page tabs at the roomiest of 80, 56 or 48dp
+ * that fits. Throws [IllegalArgumentException] if even that does not fit ([hudNavTabMax] is the
+ * largest page-tab count that does).
  */
 fun hudNavTabLayout(pageTabs: Int, availableDp: Float): HudNavTabLayout {
     require(pageTabs >= 1) { "A screen with tabs has at least one page tab; got $pageTabs." }
     val n = pageTabs + 1
-    return when {
-        fullNeeds(n) <= availableDp -> HudNavTabLayout(
-            HudNavTabMode.Full, Tokens.Layout.TAB_GAP_DP, Tokens.Layout.TAB_PADDING_H_MIN_DP, Tokens.Layout.TAB_WIDTH_DP, null,
-        )
-        compactNeeds(n) <= availableDp -> HudNavTabLayout(
-            HudNavTabMode.Compact, HUD_NAV_TAB_COMPACT_GAP_DP, HUD_NAV_TAB_COMPACT_PAD_DP, HUD_NAV_TAB_COMPACT_MIN_DP, null,
-        )
-        hamburgerNeeds(pageTabs) <= availableDp -> HudNavTabLayout(
-            HudNavTabMode.Hamburger, HUD_NAV_TAB_COMPACT_GAP_DP, HUD_NAV_TAB_HAMBURGER_PAD_DP, HUD_NAV_TAB_HAMBURGER_MIN_DP, HUD_NAV_HAMBURGER_DP,
-        )
-        else -> throw IllegalArgumentException(
-            "$pageTabs page tabs do not fit in ${availableDp}dp even with the hamburger Settings tab; at most ${hudNavTabMax(availableDp)}.",
-        )
+    if (n <= HUD_NAV_LABELLED_MAX) {
+        if (labelledNeeds(n, Tokens.Layout.TAB_WIDTH_DP, Tokens.Layout.TAB_GAP_DP) <= availableDp) {
+            return HudNavTabLayout(
+                HudNavTabMode.Full, Tokens.Layout.TAB_GAP_DP, Tokens.Layout.TAB_PADDING_H_MIN_DP, Tokens.Layout.TAB_WIDTH_DP, null,
+            )
+        }
+        if (labelledNeeds(n, Tokens.Layout.TAB_WIDTH_DP, HUD_NAV_TAB_COMPACT_GAP_DP) <= availableDp) {
+            return HudNavTabLayout(
+                HudNavTabMode.Compact, HUD_NAV_TAB_COMPACT_GAP_DP, HUD_NAV_TAB_HAMBURGER_PAD_DP, Tokens.Layout.TAB_WIDTH_DP, null,
+            )
+        }
     }
+    val tier = iconTiers.firstOrNull { (min, gap, _) -> iconNeeds(pageTabs, min, gap) <= availableDp }
+        ?: throw IllegalArgumentException(
+            "$pageTabs page tabs do not fit in ${availableDp}dp even with the icon Settings tab; at most ${hudNavTabMax(availableDp)}.",
+        )
+    return HudNavTabLayout(HudNavTabMode.Hamburger, tier.second, tier.third, tier.first, HUD_NAV_HAMBURGER_DP)
 }
 
 /** The most page tabs [hudNavTabLayout] accepts in [availableDp]. */
 fun hudNavTabMax(availableDp: Float): Int {
     var n = 0
-    while (hamburgerNeeds(n + 1) <= availableDp) n++
+    val (min, gap, _) = iconTiers.last()
+    while (iconNeeds(n + 1, min, gap) <= availableDp) n++
     return n
 }
 
-/** Label of the Settings tab and its accessibility name. */
-const val HUD_SETTINGS_TAB_LABEL = "Set"
+/** Label of the Settings tab (drawn in caps: SETTINGS) and its accessibility name. */
+const val HUD_SETTINGS_TAB_LABEL = "Settings"
 const val HUD_SETTINGS_TAB_NAME = "Settings"
 
 /**
- * The tab bar of the layout standard: a Settings tab on the left, then [tabs]. Put it in the
- * header slot where `HudTabRow` used to go. Settings is selected when [settingsSelected] is true
- * (then no page tab should be). Tabs share the width evenly and never scroll or wrap; see
- * [hudNavTabLayout] for the three modes. The look is fixed and ignores `LocalButtonStyle`.
+ * The tab bar of the layout standard: the page [tabs] in order, then the Settings tab at the far
+ * right. Put it in the header slot where `HudTabRow` used to go. Settings is selected when
+ * [settingsSelected] is true (then no page tab should be). Tabs share the width evenly and never
+ * scroll or wrap; see [hudNavTabLayout] for the modes. The look is fixed and ignores `LocalButtonStyle`.
  */
 @Composable
 fun HudNavTabs(
@@ -141,6 +151,11 @@ fun HudNavTabs(
             horizontalArrangement = Arrangement.spacedBy(layout.gapDp.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            tabs.forEach { tab ->
+                HudNavTab(
+                    tab.fullName, tab.selected, Modifier.weight(1f), layout.minTabDp.dp, layout.padDp.dp, tab.onClick,
+                ) { color -> TabLabel(tab.label, color) }
+            }
             if (layout.settingsDp != null) {
                 HudNavTab(
                     HUD_SETTINGS_TAB_NAME, settingsSelected, Modifier.width(layout.settingsDp.dp), layout.settingsDp.dp, 0.dp, onSettings,
@@ -149,11 +164,6 @@ fun HudNavTabs(
                 HudNavTab(
                     HUD_SETTINGS_TAB_NAME, settingsSelected, Modifier.weight(1f), layout.minTabDp.dp, layout.padDp.dp, onSettings,
                 ) { color -> TabLabel(HUD_SETTINGS_TAB_LABEL, color) }
-            }
-            tabs.forEach { tab ->
-                HudNavTab(
-                    tab.fullName, tab.selected, Modifier.weight(1f), layout.minTabDp.dp, layout.padDp.dp, tab.onClick,
-                ) { color -> TabLabel(tab.label, color) }
             }
         }
     }

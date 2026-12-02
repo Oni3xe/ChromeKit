@@ -27,17 +27,19 @@ import com.oni3xe.chromekit.theme.CybrTheme
 
 /*
  * Layout standard v2, action buttons (bottom). One dock, one style: the OniFit card (chamfered
- * panel, colour bar on the start edge, [ LABEL ]). Only the size changes so more buttons fit, and
- * it scales vertically too (height follows width) so a card is a strip, never a box. Order, left to
- * right: Settings (apps without tabs only), the page's actions, Back. Back asks first when the
- * page was edited. The launcher's button style never reaches the dock.
+ * panel, colour bar on the start edge, [ LABEL ]). At most three buttons; only the size changes, and
+ * it scales vertically too (height follows width) so a card is a strip, never a box. The slots are
+ * fixed: the far right is always Back (edit and detail screens) or More (main screens); with two
+ * buttons the primary action is on the left; with three the secondary is left and the primary in
+ * the center. Apps cannot reorder them (HudDockEnd, hudDockSlots). Back asks first when the page was
+ * edited. The launcher's button style never reaches the dock.
  */
 
 /** A dock holds at least one button. */
 const val HUD_DOCK_MIN = 1
 
-/** A dock holds five buttons at most (the size shrinks to fit them). */
-const val HUD_DOCK_MAX = 5
+/** A dock holds three buttons at most (Settings and Back included). Only their size scales. */
+const val HUD_DOCK_MAX = 3
 
 /** Shortest dock card (visual); the touch target stays 48dp. */
 const val HUD_DOCK_HEIGHT_MIN_DP = 40f
@@ -69,6 +71,16 @@ data class HudDockMetrics(
 fun requireHudDockCount(count: Int) {
     require(count in HUD_DOCK_MIN..HUD_DOCK_MAX) {
         "The dock holds $HUD_DOCK_MIN to $HUD_DOCK_MAX buttons (settings and back included); got $count."
+    }
+}
+
+/** Cancel is retired: Back (with confirmation when edited) replaces it everywhere. */
+const val HUD_DOCK_RETIRED_LABEL = "cancel"
+
+/** Throws [IllegalArgumentException] for a dock action named Cancel; use `back = rememberHudBackGuard(...)`. */
+fun requireNoCancel(label: String) {
+    require(!label.trim().equals(HUD_DOCK_RETIRED_LABEL, ignoreCase = true)) {
+        "Cancel is retired. Use Back: HudDock(back = rememberHudBackGuard(dirty, onBack)) asks first when the page was edited."
     }
 }
 
@@ -106,29 +118,94 @@ data class HudDockAction(
 )
 
 /**
- * The bottom dock. Place it at the bottom of the screen, under the page content (the content scrolls
- * above it; it stays above the keyboard and the navigation bar).
+ * Labels that belong to the far-right slot only. A primary or secondary action named Back or More
+ * is rejected, so the far-right button cannot be moved or duplicated.
+ */
+fun requireNotReserved(label: String) {
+    val l = label.trim()
+    require(!l.equals("back", ignoreCase = true) && !l.equals("more", ignoreCase = true)) {
+        "Back and More are not actions: they are the far-right slot (HudDockEnd.Back / HudDockEnd.More)."
+    }
+}
+
+/** The slots of a dock, left to right. */
+enum class HudDockSlot { Secondary, Primary, End }
+
+/**
+ * The slots in use, left to right. The far-right [HudDockSlot.End] is always there. With
+ * two buttons the primary action is on the left and the end button on the right; with three the
+ * secondary action is on the left, the primary in the center and the end button on the right.
+ * [secondary] without [primary] is not a dock ([IllegalArgumentException]). Apps never choose
+ * the order: it comes from this function.
+ */
+fun hudDockSlots(hasPrimary: Boolean, hasSecondary: Boolean): List<HudDockSlot> {
+    require(hasPrimary || !hasSecondary) { "A secondary action needs a primary action." }
+    return buildList {
+        if (hasSecondary) add(HudDockSlot.Secondary)
+        if (hasPrimary) add(HudDockSlot.Primary)
+        add(HudDockSlot.End)
+    }
+}
+
+/**
+ * What sits in the far-right slot: [Back] on edit and detail screens (red, asks first when the
+ * guard says the page was edited) or [More] on main screens (cyan, opens the app's menu).
+ */
+sealed interface HudDockEnd {
+    class Back(val guard: HudBackGuard) : HudDockEnd
+    class More(val onClick: () -> Unit) : HudDockEnd
+}
+
+/** Label of the far-right button. */
+fun HudDockEnd.label(): String = when (this) {
+    is HudDockEnd.Back -> "Back"
+    is HudDockEnd.More -> "More"
+}
+
+/**
+ * The Settings action for a tab-less app, for the [secondary] slot (lower left): a cyan `Set` button
+ * named Settings. Apps with tabs have the Settings tab and never use it.
+ */
+@Composable
+fun hudSettingsAction(onClick: () -> Unit): HudDockAction =
+    HudDockAction("Set", CybrTheme.tokens.colors.cyan, onClick, contentDescription = "Settings")
+
+/**
+ * The bottom dock, in fixed slots. Place it at the bottom of the screen, under the page content (the
+ * content scrolls above it; it stays above the keyboard and the navigation bar).
  *
- * Left to right: [onSettings] (a cyan `Set` button named Settings, only for apps without tabs; apps with tabs
- * have the Settings tab instead), then [actions], then [back] (the red `Back` button, lower right,
- * which asks first when the guard says the page was edited). The count, settings and back
- * included, is [HUD_DOCK_MIN]..[HUD_DOCK_MAX]; see [hudDockMetrics] for the sizes.
+ * - [end] is always the far-right button: [HudDockEnd.Back] (edit and detail screens) or [HudDockEnd.More] (main screens).
+ * - [primary] is the page's main action. With two buttons it is on the left; with three it is the center.
+ * - [secondary] (optional, needs [primary]) is the left button of three: Delete on an edit screen, Search or
+ *   Settings (`hudSettingsAction`) on a main screen.
+ *
+ * Examples: `[ SAVE ] [ BACK ]`, `[ DELETE ] [ SAVE ] [ BACK ]`, `[ CREATE ] [ MORE ]`, `[ SEARCH ] [ CREATE ] [ MORE ]`.
+ * At most three buttons; only their size scales ([hudDockMetrics]). The order comes from [hudDockSlots],
+ * and Cancel, Back and More cannot be passed as actions ([requireNoCancel], [requireNotReserved]).
  */
 @Composable
 fun HudDock(
-    actions: List<HudDockAction>,
+    end: HudDockEnd,
     modifier: Modifier = Modifier,
-    onSettings: (() -> Unit)? = null,
-    back: HudBackGuard? = null,
+    primary: HudDockAction? = null,
+    secondary: HudDockAction? = null,
     windowInsets: WindowInsets = WindowInsets.navigationBars,
 ) {
     val colors = CybrTheme.tokens.colors
-    val all = buildList {
-        if (onSettings != null) add(HudDockAction("Set", colors.cyan, onSettings, contentDescription = "Settings"))
-        addAll(actions)
-        if (back != null) add(HudDockAction("Back", colors.red, back::request))
+    listOfNotNull(primary, secondary).forEach { requireNoCancel(it.label); requireNotReserved(it.label) }
+    val endAction = when (end) {
+        is HudDockEnd.Back -> HudDockAction("Back", colors.red, end.guard::request)
+        is HudDockEnd.More -> HudDockAction("More", colors.cyan, end.onClick)
     }
-    requireHudDockCount(all.size)
+    val slots = hudDockSlots(primary != null, secondary != null)
+    requireHudDockCount(slots.size)
+    val all = slots.map {
+        when (it) {
+            HudDockSlot.Secondary -> secondary!!
+            HudDockSlot.Primary -> primary!!
+            HudDockSlot.End -> endAction
+        }
+    }
     BoxWithConstraints(modifier.fillMaxWidth().windowInsetsPadding(windowInsets)) {
         val m = hudDockMetrics(all.size, maxWidth.value)
         Row(
@@ -142,7 +219,22 @@ fun HudDock(
             all.forEach { a -> HudDockButton(a, m, Modifier.weight(1f)) }
         }
     }
-    if (back != null) HudBackConfirmDialog(back)
+    if (end is HudDockEnd.Back) HudBackConfirmDialog(end.guard)
+}
+
+/**
+ * The dock of a main screen, fixed: `[ PRIMARY ] [ MORE ]`, or with [secondary] `[ SECONDARY ] [ PRIMARY ] [ MORE ]`
+ * (`[ SEARCH ] [ CREATE ] [ MORE ]`). More is the far-right button and cannot be moved.
+ */
+@Composable
+fun HudMainDock(
+    primary: HudDockAction,
+    onMore: () -> Unit,
+    modifier: Modifier = Modifier,
+    secondary: HudDockAction? = null,
+    windowInsets: WindowInsets = WindowInsets.navigationBars,
+) {
+    HudDock(HudDockEnd.More(onMore), modifier, primary, secondary, windowInsets)
 }
 
 @Composable
@@ -246,4 +338,33 @@ fun HudBackConfirmPanel(onKeepEditing: () -> Unit, onDiscard: () -> Unit, modifi
             ),
         )
     }
+}
+
+/** Labels of an edit dock, left to right: Delete (only when [hasDelete]), Save, Back. */
+fun hudEditDockLabels(hasDelete: Boolean): List<String> =
+    if (hasDelete) listOf("Delete", "Save", "Back") else listOf("Save", "Back")
+
+/**
+ * The edit dock of the layout standard, in fixed slots apps cannot change: `[ DELETE ]` left (only
+ * when [onDelete] is given), `[ SAVE ]` center, `[ BACK ]` right. Without Delete it is `[ SAVE ]`
+ * `[ BACK ]`. Delete is the `error` accent, Save `green`, Back `red` and asks first when [back] says
+ * the page was edited. Use this for every create/edit form. See [hudEditDockLabels].
+ */
+@Composable
+fun HudEditDock(
+    onSave: () -> Unit,
+    back: HudBackGuard,
+    modifier: Modifier = Modifier,
+    onDelete: (() -> Unit)? = null,
+    saveEnabled: Boolean = true,
+    windowInsets: WindowInsets = WindowInsets.navigationBars,
+) {
+    val colors = CybrTheme.tokens.colors
+    HudDock(
+        end = HudDockEnd.Back(back),
+        modifier = modifier,
+        primary = HudDockAction("Save", colors.green, onSave, enabled = saveEnabled),
+        secondary = onDelete?.let { HudDockAction("Delete", colors.error, it) },
+        windowInsets = windowInsets,
+    )
 }

@@ -27,6 +27,12 @@ enum class ButtonStyle(val id: String) {
          * [fromId] still maps an unknown or missing wire id to [Classic] (fail closed).
          */
         val WINDOW_FALLBACK: ButtonStyle = Segmented
+
+        /**
+         * The style a launcher row publishes, for in-window buttons: the exact wire [id], and
+         * [WINDOW_FALLBACK] (Segmented) when the launcher published none or an unknown one.
+         */
+        fun fromLauncher(id: String?): ButtonStyle = entries.firstOrNull { it.id == id } ?: WINDOW_FALLBACK
     }
 }
 
