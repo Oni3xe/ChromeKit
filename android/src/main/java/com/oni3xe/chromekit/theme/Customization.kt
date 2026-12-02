@@ -1,7 +1,6 @@
 package com.oni3xe.chromekit.theme
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,6 +15,15 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import com.oni3xe.chromekit.PressPhase
+import com.oni3xe.chromekit.HudSeparator
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
@@ -77,7 +85,7 @@ fun ChromekitSettingsContent(
     ) {
         ChromekitSection("Theme") {
             ThemeSyncControls(state)
-            ChromekitThemePicker(state)
+            ChromekitThemePicker(state, bleed = t.spacing.gutter)
             ChromekitToggleRow("Glass panels (blurred background on Android 12+)", state.glass) { state.useGlass(it) }
             ChromekitToggleRow("Shadow (neon glow around panels)", state.shadow) { state.useShadow(it) }
         }
@@ -135,36 +143,66 @@ private fun ThemeSyncControls(state: ChromekitThemeState) {
 }
 
 /**
- * The theme picker: one row per theme with its accent swatches; the active theme is selected (cyan).
- * Picking a theme while following the launcher breaks away to that local theme.
+ * The theme picker: a separator list with one row per theme and its accent swatches, no cards. The
+ * active theme's row is selected (cyan fill, cyan bar on the start edge). Picking a theme while
+ * following the launcher breaks away to that local theme. Rows pad themselves by the page gutter and
+ * every row has a full-width thin separator under it; [bleed] is the horizontal padding of the parent,
+ * which the rows and separators extend over so the lines run edge to edge (the Settings page passes
+ * its gutter). With no padding around the picker leave it 0.
  */
 @Composable
-fun ChromekitThemePicker(state: ChromekitThemeState = rememberChromekitThemeState(), modifier: Modifier = Modifier) {
+fun ChromekitThemePicker(
+    state: ChromekitThemeState = rememberChromekitThemeState(),
+    modifier: Modifier = Modifier,
+    bleed: Dp = 0.dp,
+) {
     val t = CybrTheme.tokens
-    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(t.spacing.s)) {
+    Column(modifier.fillMaxWidth().fullBleed(bleed)) {
         ChromekitThemes.all.forEach { theme ->
             val selected = theme.id == state.active.id
             val press = rememberHudPress()
             val c = theme.tokens.colors
+            val fill = when {
+                press.phase == PressPhase.Pressed -> t.colors.redDeep
+                selected -> t.colors.cyanDeep
+                else -> Color.Transparent
+            }
             Row(
-                Modifier.fillMaxWidth().heightIn(min = Tokens.Layout.LIST_ROW_MIN_HEIGHT_DP.dp)
+                Modifier.fillMaxWidth().height(IntrinsicSize.Min).heightIn(min = Tokens.Layout.LIST_ROW_MIN_HEIGHT_DP.dp)
                     .hudPress(press, role = Role.RadioButton) { state.selectTheme(theme.id) }
-                    .background(if (selected) t.colors.cyanDeep else t.colors.surface1)
-                    .border(Tokens.Shape.BORDER_DP.dp, if (selected) t.colors.cyan else t.colors.redDim)
-                    .padding(horizontal = t.spacing.l)
+                    .background(fill)
                     .semantics { this.selected = selected; contentDescription = "${theme.displayName} theme" },
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(t.spacing.l),
             ) {
-                Row(Modifier.hudPanel(), horizontalArrangement = Arrangement.spacedBy(0.dp)) {
-                    listOf(c.surface2, c.red, c.redDim, c.cyan).forEach { Box(Modifier.size(16.dp).background(it)) }
+                if (selected) Box(Modifier.width(Tokens.Space.S4.dp).fillMaxHeight().background(t.colors.cyan))
+                Row(
+                    Modifier.weight(1f).padding(horizontal = Tokens.Space.GUTTER.dp, vertical = Tokens.Space.S8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(t.spacing.l),
+                ) {
+                    Row(Modifier.hudPanel(), horizontalArrangement = Arrangement.spacedBy(0.dp)) {
+                        listOf(c.surface2, c.red, c.redDim, c.cyan).forEach { Box(Modifier.size(16.dp).background(it)) }
+                    }
+                    Text(
+                        theme.displayName.uppercase() + if (theme.lowContrast) " · LOW CONTRAST" else "",
+                        style = t.type.label, color = if (selected) t.colors.cyan else t.colors.red, modifier = Modifier.weight(1f),
+                    )
+                    if (selected) Text("ACTIVE", style = t.type.data, color = t.colors.cyan)
                 }
-                Text(
-                    theme.displayName.uppercase() + if (theme.lowContrast) " · LOW CONTRAST" else "",
-                    style = t.type.label, color = if (selected) t.colors.cyan else t.colors.red, modifier = Modifier.weight(1f),
-                )
-                if (selected) Text("ACTIVE", style = t.type.data, color = t.colors.cyan)
             }
+            HudSeparator()
         }
     }
+}
+
+/** Lets a child run [extra] past both sides of its parent's width (to cancel the parent's horizontal padding). */
+private fun Modifier.fullBleed(extra: Dp): Modifier = if (extra.value <= 0f) this else layout { measurable, constraints ->
+    if (!constraints.hasBoundedWidth) {
+        val p = measurable.measure(constraints)
+        return@layout layout(p.width, p.height) { p.place(0, 0) }
+    }
+    val e = extra.roundToPx()
+    val w = constraints.maxWidth + 2 * e
+    val p = measurable.measure(constraints.copy(minWidth = w, maxWidth = w))
+    layout(constraints.maxWidth, p.height) { p.place(-e, 0) }
 }

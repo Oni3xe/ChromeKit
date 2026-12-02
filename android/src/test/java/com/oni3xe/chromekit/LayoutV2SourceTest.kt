@@ -57,8 +57,9 @@ class LayoutV2SourceTest {
     }
 
     @Test fun mainDockPutsMoreAtTheEnd() {
-        val body = code(src("HudDock.kt")).substringAfter("fun HudMainDock(")
-        assertTrue(body.contains("HudDock(HudDockEnd.More(onMore), modifier, primary, secondary"))
+        val all = code(src("HudDock.kt"))
+        assertTrue(all.contains("HudDock(HudDockEnd.More(onMore), modifier, primary, secondary"))
+        assertTrue("the menu overload also ends in More", all.contains("HudDock(HudDockEnd.MoreMenu(moreItems), modifier, primary, secondary"))
     }
 
     @Test fun theDockTakesSlotsNotAList() {
@@ -77,5 +78,31 @@ class LayoutV2SourceTest {
         assertTrue(s.contains("fun HudBottomBar("))
         assertTrue(s.contains("fun HudBottomActions("))
         assertTrue(s.contains("DeprecationLevel.WARNING"))
+    }
+
+    @Test fun moreMenuIsASeparatorListNotCards() {
+        val menu = code(src("HudMoreMenu.kt"))
+        assertTrue(menu.contains("HudSeparator()"))
+        assertFalse("no panel", menu.contains("hudPanel"))
+        assertFalse("no card", menu.contains("Card"))
+        assertFalse("no chamfer", menu.contains("Chamfer"))
+        assertFalse("no ellipsis", menu.contains("TextOverflow.Ellipsis"))
+        assertTrue("anchored popup", menu.contains("Popup("))
+    }
+
+    @Test fun themePickerRowsAreSeparatorRowsNotBoxes() {
+        val picker = File("src/main/java/com/oni3xe/chromekit/theme/Customization.kt").takeIf { it.exists() }
+            ?: File("android/src/main/java/com/oni3xe/chromekit/theme/Customization.kt")
+        val body = code(picker.readText()).substringAfter("fun ChromekitThemePicker(").substringBefore("private fun Modifier.fullBleed")
+        assertTrue(body.contains("HudSeparator()"))
+        assertFalse("no border", body.contains(".border("))
+        assertFalse("no card fill", body.contains("surface1"))
+        assertFalse("no gap between rows", body.contains("Column(modifier.fillMaxWidth(), verticalArrangement"))
+    }
+
+    @Test fun dockFaceIsMeasuredNotAssumed() {
+        val dock = code(src("HudDock.kt"))
+        assertTrue(dock.contains("rememberTextMeasurer()"))
+        assertTrue(dock.contains("hudDockFace("))
     }
 }

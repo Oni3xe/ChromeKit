@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -24,10 +25,14 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.oni3xe.chromekit.theme.CybrTheme
+import kotlin.math.ceil
 
 /*
  * Layout standard v2, tabs (top). Tabs are one of the three button kinds and have one fixed look:
@@ -77,10 +82,17 @@ data class HudNavTabLayout(
     val settingsDp: Int?,
 )
 
+/** [n] tabs each at least [min] wide with [gap] between. */
 private fun labelledNeeds(n: Int, min: Int, gap: Int) = n * min + (n - 1) * gap
 
 /** The icon Settings tab, a gap, then [n] page tabs of [min] with [gap] between. */
 private fun iconNeeds(n: Int, min: Int, gap: Int) = HUD_NAV_HAMBURGER_DP + gap + n * min + (n - 1) * gap
+
+/** Whole dp a tab needs to show a label [textDp] wide with [pad] on both sides (and never less than [min]). */
+private fun tabNeeds(min: Int, textDp: Float, pad: Int): Int = maxOf(min, ceil(textDp + 2 * pad + HUD_NAV_LABEL_SLACK_DP).toInt())
+
+/** Slack added to a measured label so rounding never clips its last pixel. */
+const val HUD_NAV_LABEL_SLACK_DP = 1f
 
 /** (min width, gap, padding) tiers tried for the page tabs next to the icon, roomiest first. */
 private val iconTiers = listOf(
@@ -91,28 +103,49 @@ private val iconTiers = listOf(
 
 /**
  * Picks the tab-row mode for [pageTabs] page tabs plus the Settings tab in [availableDp] (the
- * header width minus both gutters). Four tabs or fewer in total (Settings included) that fit at
- * 80dp each: Full, then Compact (tighter gap and padding). More than four, or four that do not fit:
- * Hamburger (Settings is the 48dp icon tab), with the page tabs at the roomiest of 80, 56 or 48dp
- * that fits. Throws [IllegalArgumentException] if even that does not fit ([hudNavTabMax] is the
- * largest page-tab count that does).
+ * header width minus both gutters). Four tabs or fewer in total (Settings included) that fit: Full,
+ * then Compact (tighter gap and padding). More than four, or four that do not fit: Hamburger
+ * (Settings is the 48dp icon tab), with the page tabs at the roomiest of 80, 56 or 48dp that fits.
+ * Throws [IllegalArgumentException] if even that does not fit ([hudNavTabMax] is the largest
+ * page-tab count that does).
+ *
+ * Fit is measured, not just counted: [widestPageLabelDp] and [settingsLabelDp] are the widths of the
+ * widest page label and of the SETTINGS label as drawn ([HudNavTabs] measures them). Tabs share the
+ * row evenly, so a labelled mode is chosen only when an equal share holds the widest label plus its
+ * padding; otherwise Settings becomes the icon tab and a label is never clipped. Pass 0 (the
+ * default) to size by the 80dp minimum alone.
  */
-fun hudNavTabLayout(pageTabs: Int, availableDp: Float): HudNavTabLayout {
+@JvmOverloads
+fun hudNavTabLayout(
+    pageTabs: Int,
+    availableDp: Float,
+    widestPageLabelDp: Float = 0f,
+    settingsLabelDp: Float = 0f,
+): HudNavTabLayout {
     require(pageTabs >= 1) { "A screen with tabs has at least one page tab; got $pageTabs." }
     val n = pageTabs + 1
+    val widest = maxOf(widestPageLabelDp, settingsLabelDp)
     if (n <= HUD_NAV_LABELLED_MAX) {
-        if (labelledNeeds(n, Tokens.Layout.TAB_WIDTH_DP, Tokens.Layout.TAB_GAP_DP) <= availableDp) {
+        val full = tabNeeds(Tokens.Layout.TAB_WIDTH_DP, widest, Tokens.Layout.TAB_PADDING_H_MIN_DP)
+        if (labelledNeeds(n, full, Tokens.Layout.TAB_GAP_DP) <= availableDp) {
             return HudNavTabLayout(
                 HudNavTabMode.Full, Tokens.Layout.TAB_GAP_DP, Tokens.Layout.TAB_PADDING_H_MIN_DP, Tokens.Layout.TAB_WIDTH_DP, null,
             )
         }
-        if (labelledNeeds(n, Tokens.Layout.TAB_WIDTH_DP, HUD_NAV_TAB_COMPACT_GAP_DP) <= availableDp) {
+        val compact = tabNeeds(Tokens.Layout.TAB_WIDTH_DP, widest, HUD_NAV_TAB_HAMBURGER_PAD_DP)
+        if (labelledNeeds(n, compact, HUD_NAV_TAB_COMPACT_GAP_DP) <= availableDp) {
             return HudNavTabLayout(
                 HudNavTabMode.Compact, HUD_NAV_TAB_COMPACT_GAP_DP, HUD_NAV_TAB_HAMBURGER_PAD_DP, Tokens.Layout.TAB_WIDTH_DP, null,
             )
         }
     }
-    val tier = iconTiers.firstOrNull { (min, gap, _) -> iconNeeds(pageTabs, min, gap) <= availableDp }
+    fun fits(tier: Triple<Int, Int, Int>, withLabels: Boolean): Boolean {
+        val (min, gap, pad) = tier
+        val need = if (withLabels) tabNeeds(min, widestPageLabelDp, pad) else min
+        return iconNeeds(pageTabs, need, gap) <= availableDp
+    }
+    val tier = iconTiers.firstOrNull { fits(it, withLabels = true) }
+        ?: iconTiers.firstOrNull { fits(it, withLabels = false) }
         ?: throw IllegalArgumentException(
             "$pageTabs page tabs do not fit in ${availableDp}dp even with the icon Settings tab; at most ${hudNavTabMax(availableDp)}.",
         )
@@ -144,10 +177,17 @@ fun HudNavTabs(
     onSettings: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    val style = CybrTheme.tokens.type.label
+    fun widthDp(label: String): Float =
+        measurer.measure(label.uppercase(), style, maxLines = 1, softWrap = false).size.width / density.density
+    val widestPage = tabs.maxOfOrNull { widthDp(it.label) } ?: 0f
+    val settingsLabel = widthDp(HUD_SETTINGS_TAB_LABEL)
     BoxWithConstraints(modifier.fillMaxWidth()) {
-        val layout = hudNavTabLayout(tabs.size, maxWidth.value)
+        val layout = hudNavTabLayout(tabs.size, maxWidth.value, widestPage, settingsLabel)
         Row(
-            Modifier.fillMaxWidth(),
+            Modifier.fillMaxWidth().selectableGroup(),
             horizontalArrangement = Arrangement.spacedBy(layout.gapDp.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -206,7 +246,10 @@ internal fun HudNavTab(
     Box(
         modifier.heightIn(min = Tokens.Layout.TAB_TOUCH_HEIGHT_DP.dp).widthIn(min = minWidth)
             .hudPress(press, role = Role.Tab, pulseGlitch = true, onClick = onClick)
-            .semantics { contentDescription = fullName },
+            .semantics {
+                contentDescription = fullName
+                this.selected = selected
+            },
         contentAlignment = Alignment.Center,
     ) {
         Box(

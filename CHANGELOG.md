@@ -1,6 +1,34 @@
 # Changelog
 
-## v1.5.0 (tokens 1.2.0, 2026-12-01)
+## v1.5.1 (tokens 1.2.0, 2026-12-01)
+
+Patch for the Layout standard v2 rollout. Tokens are unchanged (`chromekit.version` stays `1.2.0`); bump the submodule
+pin only. Every public function keeps its signature. New API is additive (default arguments, new functions and one new
+`HudDockEnd` kind).
+
+- Fix: the tab row clipped `SETTINGS` ("SETTIN") with three page tabs on a 344-424dp header. `HudNavTabs` now measures the
+  widest page label and the SETTINGS label and `hudNavTabLayout(pageTabs, availableDp, widestPageLabelDp = 0f, settingsLabelDp = 0f)`
+  chooses the labelled tab only when it fits (Full, then Compact with 4dp padding); otherwise Settings is the square 3-bar tab.
+  Without measurements the result is exactly 1.5.0's (`@JvmOverloads`).
+- Fix: a dock label could clip (`[ CREATE ]` lost its right bracket at 360dp with three buttons). The dock measures each label
+  (`hudDockFace`, `hudDockFaces`) and steps down: `[ LABEL ]`, bare `LABEL`, the `shortLabel`, then scaled text (not below 50%).
+  The cards of a dock share one tier. At 360dp three buttons are bare (`SET` `CREATE` `MORE`); two keep their brackets.
+- New: the More menu. `HudMainDock(primary, moreItems: List<HudMoreItem>, modifier, secondary, windowInsets)` (or
+  `HudDock(HudDockEnd.MoreMenu(items), ...)`) opens `HudMoreMenu(items, onDismiss)`, an anchored popup list above the dock in the
+  separator-list style. `HudMoreMenuContent` is the same list without the popup; `hudMoreMenuOffset` places it. `HudMainDock(primary, onMore = ...)`
+  still opens an app page.
+- Accessibility: every `HudNavTabs` tab (the icon Settings tab too) has `Role.Tab` and `selected` semantics; the row is a `selectableGroup`.
+- `ChromekitThemePicker` rows are separator-list rows (full-width thin line, no card, border or gap); new `bleed` parameter (default 0dp)
+  lets the Settings page run them edge to edge.
+- Docs: `docs/LAYOUT-V2.md` status and 1.5.1 rules, README quick tour (no deprecated `HudBottomBar` as the headline), GUIDE and
+  AGENTS stale references (UI-Standard v1.1 / `tokens.v1.json`, KATANA `bg`, Classic default), the old `cybr-chromekit` name in the
+  workflow comments, and the `(next minor)` wording of v1.3.0. `tokens/tokens.json` is deliberately untouched (its sha256 is in every
+  app's generated `Tokens.kt`); LAYOUT-V2.md section 13 lists the superseded `layout` prose.
+- Tags: `v1.4.0` now exists on the merge commit of #12 (`26858d6`); it was missing.
+- Tests: `LayoutV151Test` (Robolectric, tab and dock text never wider than its box at 280..411dp, More menu opens above the dock and runs items,
+  Role.Tab and selected, theme rows edge to edge), `HudNavTabsTest`, `HudDockTest`, `LayoutV2SourceTest`.
+
+## v1.5.0 (tokens 1.2.0, tag `v1.5.0`, 2026-12-01)
 
 Layout standard v2: three kinds of button, one Settings tab, one dock, separator lists. Tokens are
 unchanged, so apps keep `chromekit.version` at `1.2.0`; bump the submodule pin only. Full rules,
@@ -39,7 +67,7 @@ Every existing public function keeps its signature; two are deprecated (warning 
   unchanged).
 - CI. The new `Hud*` files are in the `hud` list of `chromekit.json`, so they get the strict HUD checks.
 
-## v1.4.0 (tokens 1.2.0, 2026-12-01)
+## v1.4.0 (tokens 1.2.0, tag `v1.4.0`, 2026-12-01)
 
 Navigation and form standard. Tokens are unchanged, so apps keep `chromekit.version` at `1.2.0`;
 bump the submodule pin only. No existing public API changed: nothing in `Hud.kt` or `HudButtons.kt`
@@ -73,7 +101,7 @@ apps keep `chromekit.version` at `1.2.0`; bump the submodule pin only.
 - The repo is now `Oni3xe/ChromeKit` (was `cybr-chromekit`; GitHub redirects the old URL, so existing
   submodule pins keep working). New short README; the full reference moved to `docs/GUIDE.md`.
   The demo compiles the README example (`ReadmeExample.kt`). No code, token or behaviour change.
-- Button style and size (next minor, 1.3.0). `ButtonStyle` (`classic` / `terminal` / `segmented`) and
+- Button style and size (1.3.0). `ButtonStyle` (`classic` / `terminal` / `segmented`) and
   `ButtonSize` (`regular` / `compact`) are part of the theme. Kit defaults are Classic and Regular,
   and that combination draws today's controls: `HudButton` stays `[ LABEL ]` at 40dp in a 48dp
   target, `HudTab` stays 36dp in a 48dp target. `CybrTheme` / `ChromekitTheme` provide

@@ -2,7 +2,7 @@
 #
 #   jobs:
 #     chromekit:
-#       uses: Oni3xe/cybr-chromekit/.github/workflows/chromekit-check.yml@<tag commit SHA> # pin to the tag SHA
+#       uses: Oni3xe/ChromeKit/.github/workflows/chromekit-check.yml@<tag commit SHA> # pin to the tag SHA
 #
 # It checks out the calling repo with its submodules, then runs chromekit's generator in --check
 # mode (the generated Tokens.kt and friends must match chromekit/tokens/tokens.json at the pinned

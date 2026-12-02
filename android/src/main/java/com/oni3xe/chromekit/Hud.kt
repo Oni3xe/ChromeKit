@@ -102,7 +102,7 @@ import kotlinx.coroutines.launch
 import kotlin.math.min
 
 /*
- * chromekit 1.1 shared Compose components (UI-Standard-v1.1 "States", "Action bar and menu",
+ * chromekit 1.1 shared Compose components (UI standard v1.1 "States", "Action bar and menu",
  * "Components"): the press modifier with its latch, HudButton, HudActionBar with the [ ... ] overflow,
  * the menu panel, HudHeader, HudTab, HudTextField, HudRule, HudProgress and the chamfer shapes.
  * Every value comes from the generated Tokens. This is the only file allowed to use
@@ -301,7 +301,8 @@ private fun Modifier.hudFrame(l: Look, focused: Boolean, ringColor: Color, glowC
 }
 
 /**
- * Command button. With the theme defaults ([ButtonStyle.Classic], [ButtonSize.Regular]) this is
+ * Command button. The theme default is [ButtonStyle.Segmented] ([ButtonStyle.WINDOW_FALLBACK]) at
+ * [ButtonSize.Regular]; with [ButtonStyle.Classic] and Regular this is
  * `[ LABEL ]`: label type, 40dp visual height in a 48dp touch target, 12dp label padding, square,
  * full state model. [minWidth] is the action-bar slot (104, or 72 for `[ ... ]`). Labels are never
  * truncated. [fill] is the normal-state fill (scrim when it sits over other content).

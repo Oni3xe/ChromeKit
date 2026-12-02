@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Generate an app's ChromeKit token files from ChromeKit's tokens/tokens.json (tokens 1.2.0).
 
-tokens/tokens.json holds the design vault's tokens.v1.json values with the version bumped to
+tokens/tokens.json holds the design vault's tokens file (tokens.v1.json there) with the version bumped to
 1.2.0 for the theme system; tokens/themes.json holds the kit-owned theme palettes, glass, blur
 style and panel cut, and is validated on every run. The kit release (git tag, e.g. v1.3.0) and the
 tokens version are separate: each consuming repo pins the tokens version in its own
