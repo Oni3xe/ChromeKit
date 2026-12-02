@@ -3,13 +3,14 @@ package com.oni3xe.chromekit.theme
 /**
  * How kit buttons (and the tab chrome) draw. Stable wire id in [id]; [fromId] accepts only that
  * exact string. Unknown, blank or null is [Classic], so a missing launcher column and an old
- * stored value both fall back to today's controls.
+ * stored value both fall back to today's controls. That is the *wire* fallback; the style an app
+ * gets when nothing is stored and no launcher style applies is [WINDOW_FALLBACK] (Segmented).
  *
  * Framework-free (this folder is shared with Views apps). The launcher publishes [id] on
  * `ThemeSyncWire.row`; Compose reads the enum from the theme.
  */
 enum class ButtonStyle(val id: String) {
-    /** Today's bracket button and chamfered tab. The kit default. */
+    /** Today's bracket button and chamfered tab. Not the default since 1.5.0 (that is [WINDOW_FALLBACK], Segmented); still the fail-closed wire fallback. */
     Classic("classic"),
 
     /** `> LABEL` in JetBrains Mono over a 1dp underline. */

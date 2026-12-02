@@ -26,7 +26,7 @@ chromekit.json, "check" section (paths relative to the repo root):
       "tokensOnlyLayouts": [...]    # layouts that are never repainted: no palette sentinel colours
     }
 
-Compose profile fails on (UI-Standard-v1.1 "Enforcement"):
+Compose profile fails on (UI standard v1.1 "Enforcement", still current; the v2 layout rules are in docs/LAYOUT-V2.md and are covered by the kit tests, not by this script):
   - a raw colour hex (#RRGGBB, #AARRGGBB, 0xAARRGGBB, Color(0x...)) outside the generated tokens,
     except the named exceptions;
   - white or near-white: Color.White, Color.WHITE, @android:color/white, #FFFFFF, except on a

@@ -373,7 +373,7 @@ private fun DockBoard() {
         val m3 = hudDockMetrics(3, 360f)
         Caption("  MAIN, 2: PRIMARY | MORE  ${"%.0f".format(m2.buttonWidthDp)} x ${"%.0f".format(m2.heightDp)} DP")
         HudMainDock(a("Create", c.green), onMore = {}, windowInsets = noInset)
-        Caption("  MAIN, 3: SECONDARY | PRIMARY | MORE  ${"%.0f".format(m3.buttonWidthDp)} x ${"%.0f".format(m3.heightDp)} DP")
+        Caption("  MAIN, 3  ${"%.0f".format(m3.buttonWidthDp)} x ${"%.0f".format(m3.heightDp)} DP")
         HudMainDock(a("Create", c.green), onMore = {}, secondary = a("Search", c.cyan), windowInsets = noInset)
         Caption("  EDIT, 2: SAVE | BACK")
         HudEditDock(onSave = {}, back = rememberHudBackGuard(false, {}, systemBack = false), windowInsets = noInset)

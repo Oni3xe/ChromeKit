@@ -2,6 +2,7 @@ package com.oni3xe.chromekit
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -21,7 +22,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.isSpecified
 import androidx.compose.ui.window.Dialog
 import com.oni3xe.chromekit.theme.CybrTheme
 
@@ -154,12 +158,15 @@ fun hudDockSlots(hasPrimary: Boolean, hasSecondary: Boolean): List<HudDockSlot> 
 sealed interface HudDockEnd {
     class Back(val guard: HudBackGuard) : HudDockEnd
     class More(val onClick: () -> Unit) : HudDockEnd
+
+    /** More that opens the kit's [HudMoreMenu] above the dock with [items], instead of an app page. */
+    class MoreMenu(val items: List<HudMoreItem>) : HudDockEnd
 }
 
 /** Label of the far-right button. */
 fun HudDockEnd.label(): String = when (this) {
     is HudDockEnd.Back -> "Back"
-    is HudDockEnd.More -> "More"
+    is HudDockEnd.More, is HudDockEnd.MoreMenu -> "More"
 }
 
 /**
@@ -192,10 +199,16 @@ fun HudDock(
     windowInsets: WindowInsets = WindowInsets.navigationBars,
 ) {
     val colors = CybrTheme.tokens.colors
+    val type = CybrTheme.tokens.type
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    var menuOpen by remember { mutableStateOf(false) }
+    if (end is HudDockEnd.MoreMenu) require(end.items.isNotEmpty()) { "A More menu needs at least one item." }
     listOfNotNull(primary, secondary).forEach { requireNoCancel(it.label); requireNotReserved(it.label) }
     val endAction = when (end) {
         is HudDockEnd.Back -> HudDockAction("Back", colors.red, end.guard::request)
         is HudDockEnd.More -> HudDockAction("More", colors.cyan, end.onClick)
+        is HudDockEnd.MoreMenu -> HudDockAction("More", colors.cyan, { menuOpen = true })
     }
     val slots = hudDockSlots(primary != null, secondary != null)
     requireHudDockCount(slots.size)
@@ -208,6 +221,10 @@ fun HudDock(
     }
     BoxWithConstraints(modifier.fillMaxWidth().windowInsetsPadding(windowInsets)) {
         val m = hudDockMetrics(all.size, maxWidth.value)
+        val faces = hudDockFaces(all.map { it.label to it.shortLabel }, m.buttonWidthDp, m.label) { text, header ->
+            measurer.measure(text, if (header) type.header else type.label, maxLines = 1, softWrap = false)
+                .size.width / density.density
+        }
         Row(
             Modifier.fillMaxWidth().padding(
                 start = Tokens.Layout.ACTION_GUTTER_DP.dp, end = Tokens.Layout.ACTION_GUTTER_DP.dp,
@@ -216,10 +233,35 @@ fun HudDock(
             horizontalArrangement = Arrangement.spacedBy(Tokens.Layout.ACTION_GAP_DP.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            all.forEach { a -> HudDockButton(a, m, Modifier.weight(1f)) }
+            all.forEachIndexed { i, a ->
+                if (end is HudDockEnd.MoreMenu && i == all.lastIndex) {
+                    Box(Modifier.weight(1f)) {
+                        HudDockButton(a, m, faces[i], Modifier)
+                        if (menuOpen) HudMoreMenu(end.items, onDismiss = { menuOpen = false })
+                    }
+                } else {
+                    HudDockButton(a, m, faces[i], Modifier.weight(1f))
+                }
+            }
         }
     }
     if (end is HudDockEnd.Back) HudBackConfirmDialog(end.guard)
+}
+
+/**
+ * The dock of a main screen whose More opens the kit's [HudMoreMenu] with [moreItems] (an anchored
+ * popup list above the dock). Same fixed slots as the other overload: `[ PRIMARY ] [ MORE ]`, or with
+ * [secondary] `[ SECONDARY ] [ PRIMARY ] [ MORE ]`. To open an app page from More instead, pass `onMore`.
+ */
+@Composable
+fun HudMainDock(
+    primary: HudDockAction,
+    moreItems: List<HudMoreItem>,
+    modifier: Modifier = Modifier,
+    secondary: HudDockAction? = null,
+    windowInsets: WindowInsets = WindowInsets.navigationBars,
+) {
+    HudDock(HudDockEnd.MoreMenu(moreItems), modifier, primary, secondary, windowInsets)
 }
 
 /**
@@ -237,31 +279,96 @@ fun HudMainDock(
     HudDock(HudDockEnd.More(onMore), modifier, primary, secondary, windowInsets)
 }
 
-@Composable
-private fun HudDockButton(action: HudDockAction, m: HudDockMetrics, modifier: Modifier) {
-    val type = CybrTheme.tokens.type
-    val face = when (m.label) {
-        HudDockLabel.Full -> buttonLabel(action.label)
-        HudDockLabel.Short -> action.label.uppercase()
-        HudDockLabel.Tight -> (action.shortLabel ?: action.label).uppercase()
+/** What a dock card draws: [text] in the header style ([header]) or the label style, [padDp] each side, scaled by [scale]. */
+data class HudDockFace(
+    val text: String,
+    val tier: HudDockLabel,
+    val header: Boolean,
+    val padDp: Int,
+    val scale: Float,
+)
+
+/** Text is never scaled below this share of its size: a label that still does not fit is an app bug. */
+const val HUD_DOCK_MIN_TEXT_SCALE = 0.5f
+
+/** Scaled text is shrunk a little more than the ratio says: glyph widths do not scale exactly. */
+const val HUD_DOCK_SCALE_SAFETY = 0.95f
+
+/** Slack kept free inside a card so rounding never clips the last pixel of a label. */
+const val HUD_DOCK_LABEL_SLACK_DP = 1f
+
+/**
+ * Picks what a dock card of [cardWidthDp] shows so a label is never clipped. It starts at the tier
+ * [hudDockMetrics] chose ([startTier]) and steps down while the text, measured by [measure]
+ * (`text`, `header`) in dp, does not fit between the accent bar and the padding: `[ LABEL ]` in
+ * header type ([HudDockLabel.Full], 12dp padding), then bare `LABEL` in label type (8dp), then the
+ * `shortLabel` bare (4dp), and finally that text scaled down to fit (not below [HUD_DOCK_MIN_TEXT_SCALE]).
+ */
+fun hudDockFace(
+    label: String,
+    shortLabel: String?,
+    cardWidthDp: Float,
+    startTier: HudDockLabel,
+    measure: (text: String, header: Boolean) -> Float,
+): HudDockFace {
+    val bar = Tokens.Space.S4.toFloat()
+    fun room(pad: Int) = cardWidthDp - bar - 2 * pad - HUD_DOCK_LABEL_SLACK_DP
+    val steps = listOf(
+        HudDockFace(buttonLabel(label), HudDockLabel.Full, true, Tokens.Space.S12, 1f),
+        HudDockFace(label.uppercase(), HudDockLabel.Short, false, Tokens.Space.S8, 1f),
+        HudDockFace((shortLabel ?: label).uppercase(), HudDockLabel.Tight, false, Tokens.Space.S4, 1f),
+    )
+    for (step in steps.drop(startTier.ordinal)) {
+        if (measure(step.text, step.header) <= room(step.padDp)) return step
     }
-    val pad = when (m.label) {
-        HudDockLabel.Full -> Tokens.Space.S12
-        HudDockLabel.Short -> Tokens.Space.S8
-        HudDockLabel.Tight -> Tokens.Space.S4
+    val last = steps.last()
+    val need = measure(last.text, last.header)
+    val scale = if (need <= 0f) 1f else (room(last.padDp) / need * HUD_DOCK_SCALE_SAFETY).coerceIn(HUD_DOCK_MIN_TEXT_SCALE, 1f)
+    return last.copy(scale = scale)
+}
+
+/**
+ * The faces of every card in one dock. Cards in a row share one look, so they all take the
+ * lowest tier any of them needs (`[ CREATE ]` clips, so `[ SET ]` and `[ MORE ]` go bare too), and
+ * the smallest text scale. Each entry is a (label, shortLabel) pair.
+ */
+fun hudDockFaces(
+    labels: List<Pair<String, String?>>,
+    cardWidthDp: Float,
+    startTier: HudDockLabel,
+    measure: (text: String, header: Boolean) -> Float,
+): List<HudDockFace> {
+    val first = labels.map { (l, s) -> hudDockFace(l, s, cardWidthDp, startTier, measure) }
+    val tier = first.maxOfOrNull { it.tier.ordinal }?.let { HudDockLabel.entries[it] } ?: startTier
+    val second = labels.map { (l, s) -> hudDockFace(l, s, cardWidthDp, tier, measure) }
+    val scale = second.minOfOrNull { it.scale } ?: 1f
+    return second.map { it.copy(scale = scale) }
+}
+
+@Composable
+private fun HudDockButton(action: HudDockAction, m: HudDockMetrics, face: HudDockFace, modifier: Modifier) {
+    val type = CybrTheme.tokens.type
+    val base = if (face.header) type.header else type.label
+    val style = if (face.scale >= 1f) {
+        base
+    } else {
+        base.copy(
+            fontSize = base.fontSize * face.scale,
+            letterSpacing = if (base.letterSpacing.isSpecified) base.letterSpacing * face.scale else base.letterSpacing,
+        )
     }
     HudCommandCard(
-        face = face,
+        face = face.text,
         modifier = modifier,
         subtitle = null,
         accent = action.accent,
         enabled = action.enabled,
         visualHeight = m.heightDp.dp,
-        faceStyle = if (m.label == HudDockLabel.Full) type.header else type.label,
+        faceStyle = style,
         contentDescription = action.contentDescription ?: action.label,
         press = rememberHudPress(),
         onClick = action.onClick,
-        padding = pad.dp,
+        padding = face.padDp.dp,
         centered = true,
     )
 }

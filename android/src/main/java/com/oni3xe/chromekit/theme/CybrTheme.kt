@@ -34,7 +34,7 @@ import com.oni3xe.chromekit.Tokens.Color as T
 
 private fun c(argb: Long) = Color(argb)
 
-/** chromekit colour tokens, named as in tokens.json. See UI-Standard-v1.1 "Roles". */
+/** chromekit colour tokens, named as in tokens.json. See the UI standard "Roles" (design vault, v1.1 tokens). */
 @Immutable
 data class CybrColors(
     val bg: Color,
@@ -204,7 +204,7 @@ object CybrTheme {
 /**
  * Provides tokens and maps them onto Material 3 with every shape size set to the sharp default.
  * [buttonStyle] and [buttonSize] default to whatever is already provided, so a nested `CybrTheme(tokens)`
- * keeps the outer choice; with no outer theme that is Classic and Regular.
+ * keeps the outer choice; with no outer theme that is Segmented ([ButtonStyle.WINDOW_FALLBACK]) and Regular.
  */
 @Composable
 fun CybrTheme(

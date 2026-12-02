@@ -33,7 +33,7 @@ as a Gradle module:
 
 ```sh
 git submodule add https://github.com/Oni3xe/ChromeKit.git chromekit
-git -C chromekit checkout v1.5.0        # always pin a release tag
+git -C chromekit checkout v1.5.1        # always pin a release tag
 ```
 
 `settings.gradle.kts`:
@@ -82,7 +82,12 @@ so it stays in sync with the API.
 | `ChromekitTheme { }` | Applies the user's theme, glass and button style, and follows OniLauncher when the user shares its theme. | `theme/ChromekitThemeState.kt` |
 | `CybrTheme { }`, `CybrTheme.tokens` | The plain theme (no saved settings). `CybrTheme.tokens.colors.red`, `.type`, `.spacing` are the design values. | `theme/CybrTheme.kt` |
 | `HudButton`, `HudTab`, `HudButtonRow`, `HudTabRow` | Buttons and tabs in three styles (Classic `[ RUN ]`, Terminal `> RUN`, Segmented) and two sizes, picked by the theme. | `Hud.kt`, `HudButtons.kt` |
-| `HudBottomBar`, `HudBottomCommand` | Bottom navigation: two command cards, three at most. Tabs stay on top. | `HudBottom.kt` |
+| `HudNavTabs` | Top tabs, fixed look; Settings is always the far-right tab (full `SETTINGS` label when it fits, a square 3-bar icon when it does not). Exposes Role.Tab and selected state. | `HudNavTabs.kt` |
+| `HudMainDock`, `HudEditDock`, `HudDock` | The bottom dock, at most 3 buttons in fixed slots (far right is Back or More). `HudMainDock(..., moreItems = ...)` opens the `HudMoreMenu` list above More. | `HudDock.kt`, `HudMoreMenu.kt` |
+| `HudList`, `HudListRow`, `HudSeparator` | Scrolling lists with full-width thin separators, no boxes. Optional `state` and `scrollbar`; rows take `leading` and `dimmed`. | `HudList.kt` |
+| `HudDatePicker`, `HudTimePicker`, `HudDatePickerButton`, `HudTimePickerButton` | Kit-styled date and time dialogs opened by in-window buttons. | `HudPickers.kt` |
+| `HudWindowButton`, `HudWindowButtonRow` | In-window buttons in the launcher's style (Segmented by default). | `HudWindowButton.kt` |
+| `HudBottomBar`, `HudBottomCommand` | The 1.4.0 bottom bar. `HudBottomBar` and `HudBottomActions` are deprecated, replaced by `HudDock`; `HudBottomCommand` is the card the dock reuses. | `HudBottom.kt` |
 | `HudForm`, `HudFormRow` | Form grid: one fixed label column, so every field starts at the same x. | `HudForm.kt` |
 | `hudPress` | The shared press feel: 140 ms latch, haptic tap, glow. | `Hud.kt` |
 | `HudWindow`, `hudScreenFrame`, `hudPanel` | The chamfered screen frame and panels. | `Hud.kt` |
@@ -96,7 +101,7 @@ All Kotlin lives under `android/src/main/java/com/oni3xe/chromekit/`.
 
 ## Layout standard v2
 
-Every Oni app (OniLauncher is exempt) has exactly three kinds of button. The full rules, sizes and open questions are in [docs/LAYOUT-V2.md](docs/LAYOUT-V2.md); previews are in [`docs/layout-v2/`](docs/layout-v2/).
+Every Oni app (OniLauncher is exempt) has exactly three kinds of button. The full rules, sizes and decisions are in [docs/LAYOUT-V2.md](docs/LAYOUT-V2.md); previews are in [`docs/layout-v2/`](docs/layout-v2/).
 
 | Kind | Where | Look | Component |
 |---|---|---|---|

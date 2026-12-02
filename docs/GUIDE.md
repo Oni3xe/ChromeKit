@@ -3,13 +3,13 @@
 The full reference: how an app wires ChromeKit in, every option, the theme system and launcher
 sync. New here? Start with the [README](../README.md).
 
-The shared UI kit for Oni3xe's Android apps. It carries UI-Standard v1.1: tokens, generator,
-standard checker, fonts, the Compose HUD components and a reusable CI check. Apps consume it as a
+The shared UI kit for Oni3xe's Android apps. It carries the UI standard (v1.1 tokens and checks, from the design vault) and Layout standard v2
+([LAYOUT-V2.md](LAYOUT-V2.md)): tokens, generator, standard checker, fonts, the Compose HUD components and a reusable CI check. Apps consume it as a
 **git submodule pinned to a tag**.
 
 | Path | What |
 |---|---|
-| `tokens/tokens.json` | 1.2.0 tokens: the design vault's `tokens.v1.json` values, version bumped for the theme system (no vault doc yet) |
+| `tokens/tokens.json` | 1.2.0 tokens: the design vault's tokens file (named `tokens.v1.json` there) with the version bumped for the theme system (no vault doc yet). Its `layout` block describes the 1.1 layout; Layout standard v2 supersedes the tabs, action bar, list row and menu panel prose there (see LAYOUT-V2.md section 13). The numeric tokens are unchanged and still used |
 | `tokens/themes.json` | the 11 theme palettes and the glass variant (kit-owned; overrides on top of `tokens.json`) |
 | `tools/gen_tokens.py` | generates an app's `Tokens.kt` (and optional `chromekit_tokens.xml`); the kit's `theme/Themes.kt` |
 | `tools/render_palette_preview.py` | renders regular and glass preview PNGs and a Markdown table of the palettes (Pillow, no build) |
@@ -29,17 +29,17 @@ Code is MIT (`LICENSE`); the fonts stay under the OFL. Rules for contributors: `
 
 ```sh
 git submodule add https://github.com/Oni3xe/ChromeKit.git chromekit
-git -C chromekit checkout v1.5.0        # always a release tag
+git -C chromekit checkout v1.5.1        # always a release tag
 git add .gitmodules chromekit
 ```
 
 Clones then need `git clone --recurse-submodules` or `git submodule update --init`. To move to a
-new kit release: `git -C chromekit fetch --tags && git -C chromekit checkout v1.5.0` (or the newest tag), regenerate
+new kit release: `git -C chromekit fetch --tags && git -C chromekit checkout v1.5.1` (or the newest tag), regenerate
 (step 3), commit the new pin. Never edit files inside `chromekit/` from an app repo.
 
 ### 2. Pin the tokens version and describe the app in `chromekit.json`
 
-`chromekit.version` (repo root) holds the tokens version the app is on, e.g. `1.2.0` (ChromeKit v1.5.0 still ships tokens 1.2.0); the generator
+`chromekit.version` (repo root) holds the tokens version the app is on, e.g. `1.2.0` (ChromeKit v1.5.1 still ships tokens 1.2.0); the generator
 refuses tokens of another version. A deprecated fallback still reads `cybrcore.version` if the new
 file is missing. `chromekit.json` (repo root) configures both tools:
 
@@ -138,7 +138,7 @@ What the module provides:
   - `HudButton`, `HudTab`, `HudActionBar` with the `[ ... ]` menu (`HudMenuHost`, `HudMenuState`);
   - `HudButtonRow`, `HudTabRow` and `HudSegmentedButtons`: Segmented merges a row into one strip; Classic and Terminal stay separate controls (`HudButtons.kt`);
   - `HudHeaderDivider` (1dp frame line) and `HudGlitchHeader` / `HudGlitchText` (scanlines and a press-triggered band glitch);
-  - `HudHeader`, `hudScreenFrame`, `HudWindow`, `hudPanel`, `HudRule`, `HudTextField` (block cursor), `HudProgress`, `HudEmptyState`;
+  - `HudHeader`, `hudScreenFrame`, `HudWindow`, `hudPanel`, `HudRule`, `HudTextField` (block cursor; `minLines`/`maxLines` for a multi-line field), `HudDatePicker` / `HudTimePicker` (dialogs) with `HudDatePickerButton` / `HudTimePickerButton`, `HudProgress`, `HudEmptyState`;
   - `ChamferShape`, `LocalReduceMotion` and `systemReduceMotion`.
 - `theme/CybrTheme.kt` (`com.oni3xe.chromekit.theme`): `CybrTheme`, `CybrTokens` and its colours, type, spacing and shapes, `ChromekitTokens` (deprecated alias: `CybrcoreTokens`), `Rajdhani`, `JetBrainsMono`, `LocalButtonStyle`, `LocalButtonSize`.
 - `ButtonStyle` and `ButtonSize` live in the views source set (`android/src/views/java`) so a Views launcher can name them without Compose. Ids: `classic`, `terminal`, `segmented`, `regular`, `compact`. `fromId` returns Classic or Regular for anything else.
@@ -264,7 +264,7 @@ in the picker as `CODENAME · Color`:
 
 | id | name | | id | name |
 |---|---|---|---|---|
-| `red` | KATANA · Red (default, identical to `tokens.json`) | | `amber` | SODIUM · Amber |
+| `red` | KATANA · Red (default; `tokens.json` with only `bg` overridden to `#080303`) | | `amber` | SODIUM · Amber |
 | `purple` | PHANTOM · Purple | | `monochrome` | GHOST · Monochrome |
 | `orange` | EMBER · Orange | | `mocha` | NOMAD · Mocha (low contrast) |
 | `blue` | ICEBREAKER · Blue | | `noir` | CHOPPER · Noir (muted deep red, teal-grey) |
@@ -360,7 +360,7 @@ setContent {
 
 The Customization screen also has "Glass panels" and "Shadow" toggles (both off by default).
 `ChromekitTheme` reads the persisted choice (`SharedPreferences` file `chromekit_theme`) and
-recomposes immediately when it changes. `CybrTheme` keeps working unchanged (Red, and Classic / Regular buttons unless you pass a style).
+recomposes immediately when it changes. `CybrTheme` keeps working unchanged (Red, and Segmented / Regular buttons unless you pass a style; Segmented since v1.5.0, it was Classic).
 
 ### Button style and size
 
@@ -428,7 +428,7 @@ is 28dp. Terminal and Segmented at Regular grow to the 40dp button chrome. The c
 minimum, so a long label can grow it; Classic + Regular keeps the exact 36dp height.
 
 An app can set a different unstored default without changing the kit default (for example Classic
-for an app that wants the old look). The launcher passes Segmented for itself:
+for an app that wants the old look). OniLauncher passes Segmented explicitly, which is also the kit default:
 
 ```kotlin
 ChromekitTheme(defaultButtonStyle = ButtonStyle.Segmented) { /* launcher UI */ }
@@ -483,7 +483,7 @@ launcher's look and break away, the same as `useGlass`.
 
   Leaving the two arguments off publishes `classic` and `regular`. An app that already wraps its
   UI in `ChromekitTheme` picks the new columns up with a pin bump and no other code. An app that
-  calls `CybrTheme` directly stays on Classic and Regular until it passes a style or switches to
+  calls `CybrTheme` directly stays on Segmented and Regular (the kit default) until it passes a style or switches to
   `ChromekitTheme`. No new permission, no new component, no new `<queries>` entry.
 - `LAUNCHER_CERT_SHA256` is currently `LAUNCHER_CERT_SHA256_PLACEHOLDER`: until Oni3xe pins the
   launcher's release certificate hash there, release builds **fail closed** (no provider is even

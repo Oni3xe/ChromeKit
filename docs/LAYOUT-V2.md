@@ -1,7 +1,7 @@
-# Oni layout standard v2 (ChromeKit 1.5.0)
+# Oni layout standard v2 (ChromeKit 1.5.0, patched in 1.5.1)
 
-Status: decisions of Oni3xe applied (2026-12-01); see section 12. Source: Oni3xe's rules of 2026-12-01. Implemented in ChromeKit
-branch `feat/layout-v2` (PR opened, not merged; previews in `docs/layout-v2/`). Supersedes the
+Status: in force. Decisions of Oni3xe applied (2026-12-01), see section 12. Implemented in ChromeKit
+v1.5.0 (PR #13, merged) and patched in v1.5.1 (previews in `docs/layout-v2/`). Supersedes the
 "navigation standard" of 1.4.0 (`HudBottomBar`), which is kept but deprecated. Tokens are unchanged
 (`chromekit.version` stays 1.2.0). The same text ships in the kit as `docs/LAYOUT-V2.md`.
 
@@ -55,14 +55,20 @@ Rules:
 4. **Settings face by total tab count `N` (page tabs + Settings)**:
    - `N <= 4` (`HUD_NAV_LABELLED_MAX`): a full tab labelled `SETTINGS`;
    - `N > 4`: a small square tab (48dp, `HUD_NAV_HAMBURGER_DP`) with a 3-bar menu icon, still named Settings for accessibility.
-5. Space. `A` = header width minus 2 x `ACTION_GUTTER_DP` (12). `hudNavTabLayout(pageTabs, A)`:
-   - **Full** (N <= 4): `N*80 + (N-1)*8 <= A` -> equal-width tabs, each at least `TAB_WIDTH_DP` (80), gap 8, label padding 20.
-   - **Compact** (N <= 4, Full does not fit): `N*80 + (N-1)*4 <= A`, gap 4, padding 4. Settings stays a full `SETTINGS` tab.
-   - **Hamburger** (N > 4, or N <= 4 and neither fits): Settings is the 48dp icon tab; page tabs share the rest, each at least 80, 56 or 48 (the roomiest that fits), gap 8 or 4.
-   - No fit: `IllegalArgumentException`. `hudNavTabMax(A)` is the most page tabs that fit.
-   Examples at 360dp: 2 pages + Settings = Full `SETTINGS`; 3 pages + Settings = Full; 4 pages + Settings (OniTime) = icon.
+5. Space, **measured not counted** (1.5.1). `A` = header width minus 2 x `ACTION_GUTTER_DP` (12). `HudNavTabs` measures the widest page
+   label and the `SETTINGS` label in the tab label style and calls `hudNavTabLayout(pageTabs, A, widestPageLabelDp, settingsLabelDp)`.
+   Tabs share the row evenly, so a labelled mode is used only when one equal share holds the widest label plus its padding (+1dp slack):
+   - **Full** (N <= 4): share >= max(80, label + 2*20) at gap 8.
+   - **Compact** (N <= 4, Full does not fit): share >= max(80, label + 2*4) at gap 4. Settings stays a full `SETTINGS` tab.
+   - **Hamburger** (N > 4, or N <= 4 and neither labelled mode holds `SETTINGS`): Settings is the 48dp icon tab; page tabs share the rest,
+     in the roomiest of 80 / 56 / 48 (with padding 20 / 8 / 4) that holds the widest page label, else the tightest that fits by width.
+   - A label is never clipped: if `SETTINGS` does not fit, Settings is the square icon. No fit at all: `IllegalArgumentException`; `hudNavTabMax(A)` is the most page tabs that fit.
+   Without measurements (both widths 0, the default) the 80dp minimum alone decides, as in 1.5.0.
+   Example, OniClock (3 page tabs `ALL ON OFF` + Settings): full `SETTINGS` at 360, 392 and 411dp, the square icon at 344dp and 320dp. 4 pages + Settings (OniTime) = icon.
 6. Tabs never scroll sideways and never wrap. Labels are the short form (`TML`, `DAY`, `MON`, `TASKS`) with the full name as the accessibility name.
 7. Exactly one of {page tab, Settings tab} is selected at a time.
+8. **Accessibility** (1.5.1): every tab, the icon Settings tab included, has `Role.Tab`, the `selected` semantics (true for the open tab), its full name as
+   content description, and the row is a `selectableGroup`.
 
 Apps with **no tabs** (OniDocs, OniNotes, OniDex, OniCalc; OniKeyboard is special, see section 9) put a
 **Settings button at the lower left of the dock**: the `secondary` slot of the main dock, `hudSettingsAction { ... }`, face `[ SET ]`,
@@ -92,6 +98,12 @@ builds the order:
 - Edit screens use `HudEditDock(onSave, back, onDelete?)`: `[ DELETE ] [ SAVE ] [ BACK ]`, or `[ SAVE ] [ BACK ]` without a delete. Main screens use
   `HudMainDock(primary, onMore, secondary?)`. Both build on `HudDock`.
 
+**More** has two forms (1.5.1). `HudMainDock(primary, onMore = { ... })` opens an app page. `HudMainDock(primary, moreItems = listOf(HudMoreItem(...)), secondary?)`
+(`HudDockEnd.MoreMenu`) opens the kit's **More menu**: `HudMoreMenu`, an anchored popup list above the dock, right-aligned over the More button, in the
+separator-list style (a full-width thin line between rows, no cards; rows at least 48dp, caps label; 160..280dp wide; scrolls past 360dp). A tap on an
+item closes the menu and then runs it; a tap outside or the system back closes it; a disabled item ignores taps. `HudMoreMenuContent` is the same list
+without the popup (previews). Menu items are actions: navigation to a page of the app is still a More page or a tab.
+
 Count: 1 to 3 buttons in total (`HUD_DOCK_MIN`=1, `HUD_DOCK_MAX`=3; the normal count is 2). Only the size scales to fit. A fourth button does not exist: the
 API has no slot for it (`requireHudDockCount` guards the count).
 
@@ -107,8 +119,12 @@ Size, `hudDockMetrics(count, W)`, `W` = screen width:
 - Label tier by `buttonWidth` (`HudDockLabel`): `>= 104` **Full**: header type `[ LABEL ]`, padding 12;
   `72..103` **Short**: label type, bare `LABEL`, padding 8; `< 72` **Tight**: the action's `shortLabel` (or its label), bare, padding 4.
   Labels are centred, never truncated or wrapped.
+- **A label always fits** (1.5.1). The tier above is where each card starts; the dock then **measures** the label (`hudDockFace`, `hudDockFaces`)
+  and steps down while it does not fit between the colour bar and the padding: `[ LABEL ]` -> bare `LABEL` -> the `shortLabel` bare -> that text
+  scaled down (never below 50%, and 5% under the exact ratio). The cards of one dock share one look: they all take the lowest tier any card
+  needs, and the smallest scale. At 360dp three buttons (107dp cards) are therefore bare, `SET` `CREATE` `MORE`; two buttons keep `[ CREATE ]` `[ MORE ]`.
 - Vertical padding 8 above and 8 + navigation-bar inset below.
-- At 360dp wide: 2 buttons 164 x 49dp (Full); 3 buttons 107 x 40dp (Full). On a 320dp phone 3 buttons use bare labels. The old 1.4.0 card was 76dp tall.
+- At 360dp wide: 2 buttons 164 x 49dp, bracketed; 3 buttons 107 x 40dp, bare labels (measured). On a 320dp phone 3 buttons are bare too. The old 1.4.0 card was 76dp tall.
 
 Accent colours (theme colours, never hex): Create / Save / Start = `green`; More / Settings / Search = `cyan`;
 Back = `red`; Delete / destructive = `error` (magenta). Disabled uses the disabled token.
@@ -141,12 +157,18 @@ Page-specific words are allowed for a primary or secondary action (`Start`, `Pla
   and the user never chose a local style. Applies to `ThemeSettings`, `resolveTheme`, `ChromekitThemeState.get` and `ChromekitTheme` defaults.
   A stored local choice still wins. A launcher that is present but publishes no style also gets Segmented (`ButtonStyle.fromLauncher`). A published Classic still wins; a published id the kit does not know stays Classic (fail closed).
 - **No in-window button is a plain box.** Date/time pickers (`[ PICK DATE ]`, `[ PICK TIME ]`), form helpers and dialogs use `HudWindowButton` / `HudWindowButtonRow`; `HudButton` itself draws the clipped Segmented style by default.
+- Date and time pickers (1.5.1): `HudDatePickerButton` / `HudTimePickerButton` are in-window buttons showing the picked value (`2026-12-01`, `09:30`), and open
+  `HudDatePicker` / `HudTimePicker`, kit dialogs (panel, theme tokens, month grid or steppers). Buttons are `BACK` and `SET`; there is no Cancel (Back is the
+  retreat). Disabled days (outside `min`..`max`) are dim and ignore taps. See `docs/layout-v2/date-picker.png`, `time-picker.png`.
 - Where they are used: the buttons by the SMS message bar (send, attach), buttons inside editing menus and dialogs
   (including the Back confirmation), calculator keys, picker rows (date, time, colour), and named exceptions below.
 - Exceptions list (changes need Oni3xe's OK): calculator keypad, SMS composer, Back confirmation, import preview commit/cancel,
   map layer toggles. Everything not on this list that navigates is a dock action.
 
 ## 6. Lists
+
+The Settings page theme picker (`ChromekitThemePicker`) is a list in this sense (1.5.1): one row per theme with its swatches, a full-width separator under
+each row, the active theme's row selected (cyan fill, 4dp cyan bar), no card, border or gap. On the Settings page the rows run edge to edge (`bleed` = the page gutter).
 
 - Component: `HudList` / `HudListRow` / `HudSeparator`. A list is a scrolling `LazyColumn` of rows, no boxes: no panel,
   no border, no chamfer, no card fill, no spacing between rows.
@@ -156,6 +178,9 @@ Page-specific words are allowed for a primary or secondary action (`Start`, `Pla
   at most one line), optional trailing content (checkbox, time, chevron). Tap highlights the row (press fill, no glow, no glitch);
   selected row uses the `cyanDeep` fill and a cyan 4dp start bar.
 - Subtitles (message previews) are one line (`maxLines = 1`, `softWrap = false`). The kit never draws an ellipsis (check_standard); an app that wants one trims the string itself.
+- 1.5.1 list options: `HudList(state = ..., scrollbar = true)` (hoisted `LazyListState`; thin themed scrollbar, hidden when everything fits).
+  `HudListRow(leading = { avatar })` keeps the avatar inside the row and inside the press fill. `dimmed = true` is a muted row that still takes taps
+  (archived, read-only); `enabled = false` is the one that ignores them.
 - Grids of boxes (cards, tiles) are not lists and are not allowed for list data. Settings sections use `HudRule` headings, not boxes.
 
 ## 7. Forms
@@ -163,6 +188,8 @@ Page-specific words are allowed for a primary or secondary action (`Start`, `Pla
 - `HudForm` / `HudFormRow` from 1.4.0 stay: every label sits in a fixed column and **every field starts at the same x**
   (default column 104dp = `ACTION_SLOT_DP`; second pair column 72dp = `MENU_SLOT_DP`).
 - A form scrolls above the dock. The form's dock is `HudEditDock`: `[ DELETE ] [ SAVE ] [ BACK ]` or `[ SAVE ] [ BACK ]`, with no Cancel. Per-field helpers are in-window buttons.
+
+Multi-line fields (1.5.1): `HudTextField(minLines, maxLines)` grows between the two; the label stays at the top. Previews: `docs/layout-v2/text-field-multiline.png`.
 
 ## 8. Color, type, motion
 
@@ -211,7 +238,7 @@ Robolectric tests (`demo/app/src/test`, `LayoutV2Test`): rendered dock cards equ
 `[ SEARCH ] [ CREATE ] [ MORE ]` with More flush to the right gutter; edit dock is `[ DELETE ] [ SAVE ] [ BACK ]` / `[ SAVE ] [ BACK ]` with Back flush right;
 tab-less app has Settings flush left and More flush right; Back/More/Cancel as actions throw; clean Back leaves, dirty Back shows the confirmation and Keep/Discard behave;
 Settings tab is the far-right tab under Classic, Terminal and Segmented launcher styles; hamburger tab is 48dp; separators are full width and rows
-have no gap. They also write the previews in `docs/layout-v2/`.
+have no gap; (1.5.1, `LayoutV151Test`) 3 page tabs + SETTINGS and 3-button docks never clip a label at 280..411dp (the text's own width is compared with the room its box gave it), the More menu opens above the dock and its items run, tabs expose Role.Tab and selected, theme rows run edge to edge. They also write the previews in `docs/layout-v2/`.
 
 ## 12. Decisions and ambiguities
 
@@ -232,3 +259,19 @@ Defaults applied (minor, flag if wrong):
 12. **Theme inside Settings for apps that follow the launcher**: the launcher sync row stays at the top of THEME.
 13. **Exceptions list** in section 5 is the working list of "special exceptions"; extend only with Oni3xe's OK.
 14. **A secondary action needs a primary** (a dock with only a secondary is rejected). A tab-less app with no primary action passes Settings as its primary.
+15. **Settings label fit** (1.5.1): measured, see section 2 rule 5. `SETTINGS` is kept at 360, 392 and 411dp for three page tabs and becomes the icon at 344dp and below.
+
+## 13. Relationship to `tokens/tokens.json` (the 1.1 `layout` block)
+
+`tokens.json` keeps the design vault's 1.1 `layout` block as shipped, because its sha256 is written into every app's generated `Tokens.kt` header (editing
+a byte forces every app to regenerate). The numbers in it are still used. Its prose is superseded by this spec:
+
+| `layout` key | 1.1 prose | Now |
+|---|---|---|
+| `tabs.position`, `capacity`, `overflow`, `shortLabels` | start-aligned, capacity `floor((W-24+8)/88)`, last tab becomes `[ ... ]` | tabs fill the row evenly; Settings is the far-right tab; no overflow tab; fit is measured (section 2) |
+| `actionBar` | bottom, start-aligned, `[ ... ]` overflow, 4-5 actions on wide screens | the dock: at most 3 buttons in fixed slots, far right Back or More, the More menu replaces `[ ... ]` (section 3) |
+| `listRow.divider` | `red.deep 1dp, inset to the gutters` | full width, edge to edge (section 6) |
+| `menuPanel` | anchored panel with chamfer and frame | `HudMoreMenu`: separator list in a popup (section 3) |
+| `button` | `[ LABEL ]` | in-window buttons follow the launcher style, Segmented by default (section 5) |
+
+A tokens version bump from the design vault is the moment to rewrite that prose.

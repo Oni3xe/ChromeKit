@@ -102,7 +102,7 @@ import kotlinx.coroutines.launch
 import kotlin.math.min
 
 /*
- * chromekit 1.1 shared Compose components (UI-Standard-v1.1 "States", "Action bar and menu",
+ * chromekit 1.1 shared Compose components (UI standard v1.1 "States", "Action bar and menu",
  * "Components"): the press modifier with its latch, HudButton, HudActionBar with the [ ... ] overflow,
  * the menu panel, HudHeader, HudTab, HudTextField, HudRule, HudProgress and the chamfer shapes.
  * Every value comes from the generated Tokens. This is the only file allowed to use
@@ -301,7 +301,8 @@ private fun Modifier.hudFrame(l: Look, focused: Boolean, ringColor: Color, glowC
 }
 
 /**
- * Command button. With the theme defaults ([ButtonStyle.Classic], [ButtonSize.Regular]) this is
+ * Command button. The theme default is [ButtonStyle.Segmented] ([ButtonStyle.WINDOW_FALLBACK]) at
+ * [ButtonSize.Regular]; with [ButtonStyle.Classic] and Regular this is
  * `[ LABEL ]`: label type, 40dp visual height in a 48dp touch target, 12dp label padding, square,
  * full state model. [minWidth] is the action-bar slot (104, or 72 for `[ ... ]`). Labels are never
  * truncated. [fill] is the normal-state fill (scrim when it sits over other content).
@@ -813,6 +814,10 @@ fun HudRule(modifier: Modifier = Modifier, color: Color = CybrTheme.tokens.color
  * cyan block cursor (one character wide, blinking [Tokens.Motion.CURSOR_BLINK_MS] per phase, steady
  * under reduce motion). Focus: 2dp cyan.bright frame. Error: 1dp magenta frame (the caller shows the
  * `!!` line). The placeholder wraps rather than clip at large font scales.
+ *
+ * [minLines] and [maxLines] make it a multi-line field (a note body, an address): it is [minLines] lines tall,
+ * grows with the text up to [maxLines] and scrolls past that; the label sits on the first line and Enter
+ * adds a line. The default 1 / 1 is the single-line field, unchanged. [maxLines] must be at least [minLines].
  */
 @Composable
 fun HudTextField(
@@ -826,7 +831,11 @@ fun HudTextField(
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
     keyboardActions: KeyboardActions = KeyboardActions.Default,
     fieldModifier: Modifier = Modifier,
+    minLines: Int = 1,
+    maxLines: Int = 1,
 ) {
+    require(minLines >= 1 && maxLines >= minLines) { "minLines must be at least 1 and maxLines at least minLines; got $minLines / $maxLines." }
+    val multi = maxLines > 1
     val t = CybrTheme.tokens
     var focused by remember { mutableStateOf(false) }
     // Same state handling as BasicTextField(String): keep selection and composition between edits.
@@ -840,14 +849,21 @@ fun HudTextField(
     val width = if (focused && !error) Tokens.Shape.FOCUS_RING_DP.dp else Px1
     Row(
         modifier.heightIn(min = Tokens.Layout.BUTTON_TOUCH_HEIGHT_DP.dp),
-        verticalAlignment = Alignment.CenterVertically,
+        verticalAlignment = if (multi) Alignment.Top else Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(t.spacing.m),
     ) {
-        if (label != null) Text(label.uppercase(), style = t.type.label, color = if (focused) t.colors.cyan else t.colors.textMuted)
+        if (label != null) {
+            Text(
+                label.uppercase(), style = t.type.label, color = if (focused) t.colors.cyan else t.colors.textMuted,
+                modifier = if (multi) Modifier.padding(top = Tokens.Space.S12.dp) else Modifier,
+            )
+        }
         BasicTextField(
             value = shown,
             onValueChange = { state = it; if (it.text != value) onValueChange(it.text) },
-            singleLine = true,
+            singleLine = !multi,
+            minLines = minLines,
+            maxLines = maxLines,
             textStyle = textStyle.copy(color = t.colors.text),
             // The thin system cursor is hidden; the block is drawn behind the text below.
             cursorBrush = SolidColor(Color.Transparent),
@@ -857,8 +873,9 @@ fun HudTextField(
             decorationBox = { inner ->
                 Box(
                     Modifier.fillMaxWidth().heightIn(min = Tokens.Layout.BUTTON_VISUAL_HEIGHT_DP.dp)
-                        .background(t.colors.surface1).border(width, frame).padding(horizontal = t.spacing.m),
-                    contentAlignment = Alignment.CenterStart,
+                        .background(t.colors.surface1).border(width, frame)
+                        .padding(horizontal = t.spacing.m, vertical = if (multi) Tokens.Space.S8.dp else 0.dp),
+                    contentAlignment = if (multi) Alignment.TopStart else Alignment.CenterStart,
                 ) {
                     // Placeholder and field share a top-start box, so the cursor sits on the placeholder's
                     // first line when it wraps at large font scales.

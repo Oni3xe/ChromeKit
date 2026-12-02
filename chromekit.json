@@ -9,7 +9,7 @@
     "profile": "compose",
     "sources": ["android/src/main"],
     "generated": ["android/src/main/java/com/oni3xe/chromekit/Tokens.kt", "android/src/main/java/com/oni3xe/chromekit/theme/Themes.kt"],
-    "hud": ["android/src/main/java/com/oni3xe/chromekit/Hud.kt", "android/src/main/java/com/oni3xe/chromekit/HudButtons.kt", "android/src/main/java/com/oni3xe/chromekit/HudNavTabs.kt", "android/src/main/java/com/oni3xe/chromekit/HudDock.kt", "android/src/main/java/com/oni3xe/chromekit/HudList.kt", "android/src/main/java/com/oni3xe/chromekit/HudWindowButton.kt"],
+    "hud": ["android/src/main/java/com/oni3xe/chromekit/Hud.kt", "android/src/main/java/com/oni3xe/chromekit/HudButtons.kt", "android/src/main/java/com/oni3xe/chromekit/HudNavTabs.kt", "android/src/main/java/com/oni3xe/chromekit/HudDock.kt", "android/src/main/java/com/oni3xe/chromekit/HudMoreMenu.kt", "android/src/main/java/com/oni3xe/chromekit/HudList.kt", "android/src/main/java/com/oni3xe/chromekit/HudPickers.kt", "android/src/main/java/com/oni3xe/chromekit/HudWindowButton.kt"],
     "materialRules": true,
     "exceptions": []
   }

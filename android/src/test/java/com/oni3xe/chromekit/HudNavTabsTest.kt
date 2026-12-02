@@ -109,4 +109,58 @@ class HudNavTabsTest {
         assertEquals("Settings", HUD_SETTINGS_TAB_NAME)
         assertEquals("Settings", HUD_SETTINGS_TAB_LABEL) // drawn in caps: SETTINGS
     }
+
+    // ---- 1.5.1: fit is measured, labels never clip ----------------------------------------------
+
+    @Test fun withoutMeasurementsNothingChanges() {
+        for (screen in listOf(280f, 320f, 360f, 411f, 600f)) for (pages in 1..5) {
+            val a = runCatching { hudNavTabLayout(pages, avail(screen)) }.getOrNull()
+            val b = runCatching { hudNavTabLayout(pages, avail(screen), 0f, 0f) }.getOrNull()
+            assertEquals("$pages pages at $screen", a, b)
+        }
+    }
+
+    @Test fun aSettingsLabelThatDoesNotFitMakesTheSquareIcon() {
+        // SETTINGS measured 72dp: four labelled tabs need 4 * (72 + 2*4 + 1) + 3*4 = 336 > 296 (320dp phone)
+        val l = hudNavTabLayout(3, avail(320f), widestPageLabelDp = 24f, settingsLabelDp = 72f)
+        assertEquals(HudNavTabMode.Hamburger, l.mode)
+        assertEquals(HUD_NAV_HAMBURGER_DP, l.settingsDp)
+    }
+
+    @Test fun aSettingsLabelThatFitsStaysLabelled() {
+        val l = hudNavTabLayout(3, avail(411f), widestPageLabelDp = 24f, settingsLabelDp = 72f) // 336 <= 387
+        assertEquals(HudNavTabMode.Compact, l.mode)
+        assertNull(l.settingsDp)
+    }
+
+    @Test fun aLabelledModeAlwaysHoldsTheWidestLabel() {
+        for (screen in 280..620 step 4) for (pages in 1..6) for (settings in listOf(40f, 60f, 72f, 90f)) {
+            val a = avail(screen.toFloat())
+            val l = runCatching { hudNavTabLayout(pages, a, 30f, settings) }.getOrNull() ?: continue
+            if (l.settingsDp != null) continue
+            val n = pages + 1
+            val share = (a - (n - 1) * l.gapDp) / n
+            assertTrue(
+                "$pages pages at $screen with SETTINGS $settings: share $share holds ${settings + 2 * l.padDp}",
+                share >= settings + 2 * l.padDp,
+            )
+        }
+    }
+
+    @Test fun pageLabelsPickTheRoomiestPaddingTierThatHoldsThem() {
+        // five page tabs at 360dp: icon mode; a 40dp label wants padding 20 at 80 (needs 81), then 56 / 8, then 48 / 4
+        val roomy = hudNavTabLayout(2, avail(600f), 24f, 72f)
+        assertEquals(HudNavTabMode.Full, roomy.mode)
+        val tight = hudNavTabLayout(5, avail(360f), 40f, 72f)
+        assertEquals(HudNavTabMode.Hamburger, tight.mode)
+        assertTrue(tight.minTabDp >= HUD_NAV_TAB_HAMBURGER_MIN_DP)
+    }
+
+    @Test fun tabsAreSelectableTabsInSource() {
+        val src = listOf(File("src/main/java/com/oni3xe/chromekit/HudNavTabs.kt"), File("android/src/main/java/com/oni3xe/chromekit/HudNavTabs.kt"))
+            .first { it.exists() }.readText()
+        assertTrue(src.contains("role = Role.Tab"))
+        assertTrue(src.contains("this.selected = selected"))
+        assertTrue(src.contains("selectableGroup()"))
+    }
 }
