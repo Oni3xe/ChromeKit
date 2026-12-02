@@ -7,6 +7,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.FocusInteraction
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -210,8 +211,9 @@ fun Modifier.hudPress(
     press: HudPress,
     enabled: Boolean = true,
     role: Role? = Role.Button,
+    onLongClick: (() -> Unit)? = null,
     onClick: () -> Unit,
-): Modifier = hudPress(press, enabled, role, pulseGlitch = false, onClick = onClick)
+): Modifier = hudPress(press, enabled, role, pulseGlitch = false, onLongClick = onLongClick, onClick = onClick)
 
 /**
  * [hudPress] that can also pulse [LocalHudGlitch]. [pulseGlitch] true is for real buttons (kit
@@ -223,6 +225,7 @@ fun Modifier.hudPress(
     enabled: Boolean = true,
     role: Role? = Role.Button,
     pulseGlitch: Boolean,
+    onLongClick: (() -> Unit)? = null,
     onClick: () -> Unit,
 ): Modifier = composed {
     val source = remember { MutableInteractionSource() }
@@ -258,10 +261,18 @@ fun Modifier.hudPress(
     }
     if (!enabled && press.phase != PressPhase.Normal) SideEffect { press.phase = PressPhase.Normal }
     val glitch = if (pulseGlitch) LocalHudGlitch.current else null
-    clickable(interactionSource = source, indication = null, enabled = enabled, role = role, onClick = {
+    val fire = {
         glitch?.pulse()
         onClick()
-    })
+    }
+    if (onLongClick != null) {
+        combinedClickable(
+            interactionSource = source, indication = null, enabled = enabled, role = role,
+            onClick = fire, onLongClick = onLongClick,
+        )
+    } else {
+        clickable(interactionSource = source, indication = null, enabled = enabled, role = role, onClick = fire)
+    }
 }
 
 /** Colours of one control in its current state (state precedence: disabled > pressed > selected > normal). */

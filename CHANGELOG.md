@@ -22,6 +22,13 @@ behaviour changes to existing call sites.
 - `HudTimePicker` / `HudTimePickerPanel`: step labels sit above their buttons, rows use `fillCell`, and
   spacing is `S16`, so the panel is not cramped at 360dp or 411dp. Previews: `docs/layout-v2/time-picker.png`,
   `time-picker-360.png`, `time-picker-411.png`. Also `more-menu.png` and `window-buttons-fill-cell.png`.
+- `HudListRow`: `onLongClick` (optional long-press, same quiet press as a click; `onClick` stays last),
+  `subtitleEllipsis: Boolean = false` (single-line subtitle with `TextOverflow.Ellipsis`; default still clips),
+  `compact: Boolean = false` (min height [HUD_LIST_ROW_COMPACT_HEIGHT_DP] 36dp, default stays 64dp), and
+  `trailing` is a `RowScope` so a row can hold several trailing slots (source-compatible for existing lambdas).
+- `HudFormRow(..., labelTop: Boolean = false)`: top-aligns the label with a multiline field; the default stays
+  vertically centred. `field` stays last. Preview: `docs/layout-v2/form-row-label-top.png`,
+  `list-row-compact-ellipsis-trailing.png`.
 
 ## v1.5.1 (tokens 1.2.0, 2026-12-01)
 

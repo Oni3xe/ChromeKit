@@ -37,7 +37,8 @@ class LayoutV2SourceTest {
         assertFalse("no border", list.contains(".border("))
         assertFalse("no chamfer", list.contains("Chamfer"))
         assertFalse("no card", list.contains("Card"))
-        assertFalse("no row gap", list.contains("spacedBy"))
+        assertFalse("no row gap", list.contains("verticalArrangement") && list.contains("spacedBy"))
+        assertTrue("trailing slots may sit in a row with a gap", list.contains("Arrangement.spacedBy(Tokens.Space.S8.dp)"))
         assertTrue("separator under every row", list.contains("HudSeparator()"))
         assertTrue("rows stay quiet", !list.contains("pulseGlitch = true"))
     }

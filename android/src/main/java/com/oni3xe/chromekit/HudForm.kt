@@ -105,7 +105,9 @@ fun HudFormLabelColumn(
  * One form row. [field] starts after the shared label column, so it lines up with every other row
  * whatever [label] says. Pass [label2] and [field2] together for a second pair on the same row
  * (START date beside TIME); that second field lines up with the second field of every other paired
- * row. Put a [HudTextField] in the slot with no label of its own.
+ * row. Put a [HudTextField] in the slot with no label of its own. [labelTop] (default false) top-aligns
+ * the label with a multiline field; the default keeps the label vertically centred. [field] stays the
+ * last parameter so a trailing lambda still binds to it.
  */
 @Composable
 fun HudFormRow(
@@ -113,12 +115,13 @@ fun HudFormRow(
     modifier: Modifier = Modifier,
     label2: String? = null,
     field2: (@Composable () -> Unit)? = null,
+    labelTop: Boolean = false,
     field: @Composable () -> Unit,
 ) {
     val metrics = LocalHudFormMetrics.current
     Row(
         modifier.fillMaxWidth().heightIn(min = Tokens.Layout.BUTTON_TOUCH_HEIGHT_DP.dp),
-        verticalAlignment = Alignment.CenterVertically,
+        verticalAlignment = if (labelTop) Alignment.Top else Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(HudFormDefaults.columnGap),
     ) {
         HudFormLabelColumn(label, width = metrics.labelWidth)

@@ -1,11 +1,13 @@
 package com.oni3xe.chromekit
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -29,6 +31,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.oni3xe.chromekit.theme.CybrTheme
@@ -132,16 +135,23 @@ fun <T> HudList(
 /** Share of full strength a [HudListRow] with `dimmed = true` is drawn at. */
 const val HUD_LIST_DIM_ALPHA = 0.55f
 
+/** Minimum height of a [HudListRow] with `compact = true` (the default stays [Tokens.Layout.LIST_ROW_MIN_HEIGHT_DP]). */
+const val HUD_LIST_ROW_COMPACT_HEIGHT_DP = 36
+
 /**
  * One list row: an optional [leading] (avatar, icon, checkbox), [title] (body), an optional one-line
  * [subtitle] (data, muted), optional [trailing] content (time, checkbox, readout). At least
- * [Tokens.Layout.LIST_ROW_MIN_HEIGHT_DP] tall, padded [Tokens.Space.GUTTER] on the sides. [selected] fills it
- * `cyan.deep` and draws a cyan bar on the start edge. A row with [onClick] is pressable (press fill, no
- * glow, no glitch); the press fill is on the whole row, so it covers [leading] and [trailing] too.
+ * [Tokens.Layout.LIST_ROW_MIN_HEIGHT_DP] tall, or [HUD_LIST_ROW_COMPACT_HEIGHT_DP] when [compact] is true,
+ * padded [Tokens.Space.GUTTER] on the sides. [selected] fills it `cyan.deep` and draws a cyan bar on the
+ * start edge. A row with [onClick] or [onLongClick] is pressable (press fill, no glow, no glitch); the
+ * press fill is on the whole row, so it covers [leading] and [trailing] too. [onClick] stays the last
+ * parameter so a trailing lambda still binds to it.
  *
  * [dimmed] draws the row at [HUD_LIST_DIM_ALPHA] in muted colours but keeps it tappable (an archived
- * message, a finished task): unlike `enabled = false` it still calls [onClick]. It reads as "Dimmed" to
- * accessibility services.
+ * message, a finished task): unlike `enabled = false` it still calls [onClick] / [onLongClick]. It reads
+ * as "Dimmed" to accessibility services. [subtitleEllipsis] (default false) draws a single-line subtitle
+ * with `TextOverflow.Ellipsis`; the default still clips without an ellipsis. [trailing] is a [RowScope],
+ * so a row can hold several trailing slots.
  */
 @Composable
 fun HudListRow(
@@ -152,8 +162,11 @@ fun HudListRow(
     enabled: Boolean = true,
     leading: (@Composable () -> Unit)? = null,
     dimmed: Boolean = false,
+    compact: Boolean = false,
+    subtitleEllipsis: Boolean = false,
     press: HudPress = rememberHudPress(),
-    trailing: (@Composable () -> Unit)? = null,
+    trailing: (@Composable RowScope.() -> Unit)? = null,
+    onLongClick: (() -> Unit)? = null,
     onClick: (() -> Unit)? = null,
 ) {
     val t = CybrTheme.tokens
@@ -169,9 +182,15 @@ fun HudListRow(
         selected -> t.colors.cyan
         else -> t.colors.text
     }
+    val minHeight = if (compact) HUD_LIST_ROW_COMPACT_HEIGHT_DP.dp else Tokens.Layout.LIST_ROW_MIN_HEIGHT_DP.dp
+    val vPad = if (compact) Tokens.Space.S4.dp else Tokens.Space.S8.dp
     Row(
-        modifier.fillMaxWidth().height(IntrinsicSize.Min).heightIn(min = Tokens.Layout.LIST_ROW_MIN_HEIGHT_DP.dp)
-            .then(if (onClick != null) Modifier.hudPress(press, enabled, Role.Button, onClick = onClick) else Modifier)
+        modifier.fillMaxWidth().height(IntrinsicSize.Min).heightIn(min = minHeight)
+            .then(
+                if (onClick != null || onLongClick != null) {
+                    Modifier.hudPress(press, enabled, Role.Button, onClick = { onClick?.invoke() }, onLongClick = onLongClick)
+                } else Modifier,
+            )
             .background(fill)
             // with a leading element the accent is painted over the gutter, so the avatar does not jump sideways when the row is selected
             .then(if (selected && leading != null) Modifier.drawBehind { drawRect(t.colors.cyan, size = Size(Tokens.Space.S4.dp.toPx(), size.height)) } else Modifier)
@@ -180,7 +199,7 @@ fun HudListRow(
     ) {
         if (selected && leading == null) Box(Modifier.width(Tokens.Space.S4.dp).fillMaxHeight().background(t.colors.cyan))
         Row(
-            Modifier.weight(1f).padding(horizontal = Tokens.Space.GUTTER.dp, vertical = Tokens.Space.S8.dp),
+            Modifier.weight(1f).padding(horizontal = Tokens.Space.GUTTER.dp, vertical = vPad),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (leading != null) {
@@ -189,11 +208,20 @@ fun HudListRow(
             Column(Modifier.weight(1f)) {
                 Text(title, style = t.type.body, color = titleColor)
                 if (!subtitle.isNullOrEmpty()) {
-                    Text(subtitle, style = t.type.data, color = t.colors.textMuted, maxLines = 1, softWrap = false)
+                    Text(
+                        subtitle, style = t.type.data, color = t.colors.textMuted,
+                        maxLines = 1, softWrap = false,
+                        overflow = if (subtitleEllipsis) TextOverflow.Ellipsis else TextOverflow.Clip,
+                    )
                 }
             }
             if (trailing != null) {
-                Box(Modifier.padding(start = Tokens.Space.S12.dp)) { trailing() }
+                Row(
+                    Modifier.padding(start = Tokens.Space.S12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(Tokens.Space.S8.dp),
+                    content = trailing,
+                )
             }
         }
     }

@@ -24,9 +24,12 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -36,8 +39,12 @@ import com.github.takahirom.roborazzi.RoborazziOptions
 import com.github.takahirom.roborazzi.RoborazziTaskType
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.github.takahirom.roborazzi.registerRoborazziActivityToRobolectricIfNeeded
+import com.oni3xe.chromekit.HUD_LIST_ROW_COMPACT_HEIGHT_DP
+import com.oni3xe.chromekit.HudForm
+import com.oni3xe.chromekit.HudFormRow
 import com.oni3xe.chromekit.HudList
 import com.oni3xe.chromekit.HudListRow
+import com.oni3xe.chromekit.HudTextField
 import com.oni3xe.chromekit.HudMoreItem
 import com.oni3xe.chromekit.HudMoreMenuContent
 import com.oni3xe.chromekit.HudTimePickerPanel
@@ -46,6 +53,7 @@ import com.oni3xe.chromekit.hudScrollbar
 import com.oni3xe.chromekit.theme.CybrTheme
 import java.io.File
 import java.time.LocalTime
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -60,7 +68,8 @@ import org.robolectric.annotation.GraphicsMode
 
 /**
  * ChromeKit 1.5.2: More menu raised surface, fillCell in-window buttons, reusable hudScrollbar,
- * time picker spacing at 360dp and 411dp. PNG directory: -Dchromekit.shots=DIR.
+ * time picker spacing at 360dp and 411dp, list row long-press / compact / ellipsis / trailing slots,
+ * and top-aligned form labels. PNG directory: -Dchromekit.shots=DIR.
  */
 @RunWith(AndroidJUnit4::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -173,6 +182,130 @@ class LayoutV152Test {
         rule.onNodeWithText("AM/PM").assertExists()
     }
 
+
+    @Test fun aLongPressOnARowFiresOnLongClickAndLeavesOnClick() {
+        var clicks = 0
+        var longs = 0
+        rule.setContent {
+            CybrTheme {
+                Box(Modifier.width(360.dp)) {
+                    HudListRow("Hold me", modifier = Modifier.testTag("row"), onLongClick = { longs++ }) { clicks++ }
+                }
+            }
+        }
+        rule.waitForIdle()
+        rule.onNodeWithTag("row").performTouchInput { longClick() }
+        rule.waitForIdle()
+        rule.runOnIdle { assertEquals("long-press fires onLongClick", 1, longs); assertEquals("click is not also fired", 0, clicks) }
+        rule.onNodeWithTag("row").performClick()
+        rule.waitForIdle()
+        rule.runOnIdle { assertEquals(1, clicks); assertEquals(1, longs) }
+    }
+
+    @Test fun aCompactRowIs36dpTall() {
+        rule.setContent {
+            CybrTheme {
+                Column(Modifier.width(360.dp)) {
+                    HudListRow("Regular", modifier = Modifier.testTag("regular"))
+                    HudListRow("Compact", modifier = Modifier.testTag("compact"), compact = true)
+                }
+            }
+        }
+        rule.waitForIdle()
+        fun h(tag: String) = rule.onNodeWithTag(tag).getUnclippedBoundsInRoot().let { (it.bottom.value - it.top.value).toDouble() }
+        assertEquals("compact min height", HUD_LIST_ROW_COMPACT_HEIGHT_DP.toDouble(), h("compact"), 0.6)
+        assertTrue("default stays taller than compact: ${h("regular")}", h("regular") >= 63.0)
+    }
+
+    @Test fun subtitleEllipsisIsOptInAndSingleLine() {
+        val long = "Bring the red bag and call Sam about the weekend plans for the long trip north."
+        rule.setContent {
+            CybrTheme {
+                Column(Modifier.width(240.dp)) {
+                    HudListRow("Clip", subtitle = long, modifier = Modifier.testTag("clip"))
+                    HudListRow("Ellipsis", subtitle = long, subtitleEllipsis = true, modifier = Modifier.testTag("ellip"))
+                }
+            }
+        }
+        rule.waitForIdle()
+        fun layout(tag: String): TextLayoutResult {
+            val node = rule.onNodeWithTag(tag).fetchSemanticsNode()
+            val out = mutableListOf<TextLayoutResult>()
+            fun walk(n: androidx.compose.ui.semantics.SemanticsNode) {
+                n.config.getOrNull(SemanticsActions.GetTextLayoutResult)?.action?.invoke(out)
+                n.children.forEach(::walk)
+            }
+            walk(node)
+            val body = out.filter { it.layoutInput.text.text == long }
+            assertTrue("$tag: subtitle layout missing among ${out.map { it.layoutInput.text.text }}", body.isNotEmpty())
+            return body.last()
+        }
+        val clip = layout("clip")
+        val ellip = layout("ellip")
+        assertFalse("default subtitle is not ellipsized", clip.isLineEllipsized(0))
+        assertTrue("opt-in subtitle is ellipsized", ellip.isLineEllipsized(0))
+        assertEquals(1, ellip.lineCount)
+    }
+
+    @Test fun trailingIsARowOfSlots() {
+        rule.setContent {
+            CybrTheme {
+                Box(Modifier.width(360.dp)) {
+                    HudListRow("Ada", trailing = {
+                        Text("NOW", style = CybrTheme.tokens.type.label, color = CybrTheme.tokens.colors.cyan, modifier = Modifier.testTag("a"))
+                        Text("OPEN", style = CybrTheme.tokens.type.label, color = CybrTheme.tokens.colors.cyan, modifier = Modifier.testTag("b"))
+                    }, modifier = Modifier.testTag("row"))
+                }
+            }
+        }
+        rule.waitForIdle()
+        rule.onNodeWithText("NOW").assertExists()
+        rule.onNodeWithText("OPEN").assertExists()
+        val a = rule.onNodeWithTag("a").getUnclippedBoundsInRoot()
+        val b = rule.onNodeWithTag("b").getUnclippedBoundsInRoot()
+        assertTrue("slots sit on one row", kotlin.math.abs(a.top.value - b.top.value) < 1.0)
+        assertTrue("second slot is to the right", b.left.value > a.right.value)
+    }
+
+    @Test fun formLabelSitsAtTheTopWhenAsked() {
+        rule.setContent {
+            CybrTheme {
+                HudForm(Modifier.width(360.dp)) {
+                    HudFormRow("Notes", modifier = Modifier.testTag("center")) {
+                        HudTextField("Bring the red bag.\nCall Sam.\nBuy tape.", {}, Modifier.testTag("cfield"), minLines = 3, maxLines = 5)
+                    }
+                    HudFormRow("Notes", modifier = Modifier.testTag("top"), labelTop = true) {
+                        HudTextField("Bring the red bag.\nCall Sam.\nBuy tape.", {}, Modifier.testTag("tfield"), minLines = 3, maxLines = 5)
+                    }
+                }
+            }
+        }
+        rule.waitForIdle()
+        // compare each row's top with the NOTES text inside it via unmerged nodes
+        fun labelTop(rowTag: String): Double {
+            val row = rule.onNodeWithTag(rowTag).fetchSemanticsNode()
+            var top: Float? = null
+            fun walk(n: androidx.compose.ui.semantics.SemanticsNode) {
+                val text = n.config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.Text)
+                if (text?.joinToString("") == "NOTES") {
+                    top = n.boundsInRoot.top
+                }
+                n.children.forEach(::walk)
+            }
+            walk(row)
+            assertTrue("NOTES missing in $rowTag", top != null)
+            return top!!.toDouble()
+        }
+        fun fieldTop(tag: String) = rule.onNodeWithTag(tag).getUnclippedBoundsInRoot().top.value.toDouble()
+        val density = rule.density.density
+        val centerLabel = labelTop("center") / density
+        val topLabel = labelTop("top") / density
+        val centerField = fieldTop("cfield")
+        val topField = fieldTop("tfield")
+        assertTrue("default label is lower than the field top: label=$centerLabel field=$centerField", centerLabel > centerField + 4)
+        assertTrue("labelTop lines the label up with the field: label=$topLabel field=$topField", kotlin.math.abs(topLabel - topField) < 6.0)
+    }
+
     @Test fun shotTimePicker360() = shot("time-picker-360.png") { TimePickerBoard(360) }
 
     @Test fun shotTimePicker411() = shot("time-picker-411.png") { TimePickerBoard(411) }
@@ -188,6 +321,42 @@ class LayoutV152Test {
                         HudWindowButton(key, Modifier.weight(1f), fillCell = true, onClick = {})
                     }
                 }
+            }
+        }
+    }
+
+
+    @Test fun shotListRowVariants() = shot("list-row-compact-ellipsis-trailing.png") {
+        val t = CybrTheme.tokens
+        val long = "Bring the red bag and call Sam about the weekend plans for the long trip north."
+        Column(Modifier.width(360.dp).background(t.colors.bg).padding(12.dp)) {
+            Text("  DEFAULT 64DP", style = t.type.data, color = t.colors.textMuted, modifier = Modifier.padding(vertical = 8.dp))
+            HudListRow("Ada Lovelace", subtitle = "online", trailing = { Text("NOW", style = t.type.label, color = t.colors.cyan) }, onClick = {})
+            Text("  COMPACT 36DP + TRAILING SLOTS", style = t.type.data, color = t.colors.textMuted, modifier = Modifier.padding(vertical = 8.dp))
+            HudListRow(
+                "Grace Hopper", subtitle = "09:41", compact = true,
+                trailing = {
+                    Text("NOW", style = t.type.label, color = t.colors.cyan)
+                    Text("OPEN", style = t.type.label, color = t.colors.red)
+                },
+                onClick = {},
+            )
+            Text("  SUBTITLE ELLIPSIS", style = t.type.data, color = t.colors.textMuted, modifier = Modifier.padding(vertical = 8.dp))
+            HudListRow("Margaret", subtitle = long, subtitleEllipsis = true, onClick = {})
+        }
+    }
+
+    @Test fun shotFormRowLabelTop() = shot("form-row-label-top.png") {
+        val t = CybrTheme.tokens
+        val notes = "Bring the red bag.\nCall Sam about the weekend.\nBuy tape."
+        Column(Modifier.width(360.dp).background(t.colors.bg).padding(12.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            Text("  DEFAULT: LABEL CENTRED", style = t.type.data, color = t.colors.textMuted)
+            HudForm {
+                HudFormRow("Notes") { HudTextField(notes, {}, minLines = 3, maxLines = 5) }
+            }
+            Text("  LABELTOP = TRUE", style = t.type.data, color = t.colors.textMuted)
+            HudForm {
+                HudFormRow("Notes", labelTop = true) { HudTextField(notes, {}, minLines = 3, maxLines = 5) }
             }
         }
     }

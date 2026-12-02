@@ -157,9 +157,20 @@ class HudPickersTest {
         assertTrue("HudList uses the modifier", s.contains("Modifier.hudScrollbar(state)"))
         assertTrue("dimmed stays tappable", s.contains("dimmed: Boolean = false") && !s.contains("enabled && !dimmed"))
         assertFalse(s.contains(".border("))
+        assertTrue(s.contains("onLongClick: (() -> Unit)? = null"))
+        assertTrue(s.contains("compact: Boolean = false"))
+        assertTrue(s.contains("subtitleEllipsis: Boolean = false"))
+        assertTrue(s.contains("HUD_LIST_ROW_COMPACT_HEIGHT_DP"))
+        assertTrue("trailing is a RowScope", s.contains("trailing: (@Composable RowScope.() -> Unit)? = null"))
         // onClick stays the last parameter of the row so a trailing lambda still binds to it
         val sig = s.substringAfter("fun HudListRow(").substringBefore(") {")
         assertTrue(sig.trimEnd().endsWith("onClick: (() -> Unit)? = null,"))
+    }
+
+    @Test fun formRowLabelTopIsOptInAndFieldStaysLast() {
+        val sig = code(src("HudForm.kt")).substringAfter("fun HudFormRow(").substringBefore(") {")
+        assertTrue(sig.contains("labelTop: Boolean = false"))
+        assertTrue(sig.trimEnd().endsWith("field: @Composable () -> Unit,"))
     }
 
     @Test fun multilineFieldKeepsTheSingleLineDefault() {
