@@ -4,6 +4,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -159,6 +161,7 @@ internal fun TerminalControl(
     fill: Color,
     role: Role,
     contentDescription: String?,
+    fillCell: Boolean = false,
     onClick: () -> Unit,
 ) {
     val c = CybrTheme.tokens.colors
@@ -166,7 +169,8 @@ internal fun TerminalControl(
     // Live underline is the accent itself. The other states keep the shared frame colour.
     val l = if (enabled && !selected && press.phase == PressPhase.Normal) base.copy(frame = c.red) else base
     Box(
-        modifier.heightIn(min = layoutHeight).widthIn(min = minWidth)
+        modifier.then(if (fillCell) Modifier.fillMaxSize() else Modifier)
+            .heightIn(min = layoutHeight).widthIn(min = minWidth)
             .hudPress(press, enabled, role = role, pulseGlitch = true, onClick = onClick)
             .semantics {
                 if (contentDescription != null) this.contentDescription = contentDescription
@@ -175,7 +179,7 @@ internal fun TerminalControl(
         contentAlignment = Alignment.Center,
     ) {
         Box(
-            Modifier.widthIn(min = minWidth).heightIn(min = visualHeight)
+            (if (fillCell) Modifier.fillMaxSize() else Modifier.widthIn(min = minWidth).heightIn(min = visualHeight))
                 .drawWithContent {
                     val b = Hair.toPx()
                     if (l.fill.alpha > 0f) drawRect(l.fill)
@@ -211,12 +215,14 @@ internal fun SegmentControl(
     fill: Color,
     role: Role,
     contentDescription: String?,
+    fillCell: Boolean = false,
     onClick: () -> Unit,
 ) {
     val c = CybrTheme.tokens.colors
     val l = look(press, enabled, selected, fill)
     Box(
-        modifier.heightIn(min = layoutHeight).widthIn(min = minWidth)
+        modifier.then(if (fillCell) Modifier.fillMaxSize() else Modifier)
+            .heightIn(min = layoutHeight).widthIn(min = minWidth)
             .hudPress(press, enabled, role = role, pulseGlitch = true, onClick = onClick)
             .semantics {
                 if (contentDescription != null) this.contentDescription = contentDescription
@@ -225,7 +231,7 @@ internal fun SegmentControl(
         contentAlignment = Alignment.Center,
     ) {
         Box(
-            Modifier.widthIn(min = minWidth).heightIn(min = visualHeight)
+            (if (fillCell) Modifier.fillMaxSize() else Modifier.widthIn(min = minWidth).heightIn(min = visualHeight))
                 .drawWithContent {
                     val ltr = layoutDirection == LayoutDirection.Ltr
                     val b = Hair.toPx()
@@ -273,13 +279,14 @@ data class HudRowTab(
  * A row of buttons. Classic and Terminal lay them out as separate controls with the action gap.
  * Segmented merges them into one strip: one shared outline, 1dp dividers, square inner corners,
  * and the 45° cuts only on the outer ends. A [HudButton] that is not in this row stays a single
- * segment, with both cuts.
+ * segment, with both cuts. [fillCell] (default false) shares the row's width equally and fills each cell.
  */
 @Composable
 fun HudButtonRow(
     buttons: List<HudRowButton>,
     modifier: Modifier = Modifier,
     presses: List<HudPress>? = null,
+    fillCell: Boolean = false,
 ) {
     if (buttons.isEmpty()) return
     val style = LocalButtonStyle.current
@@ -295,18 +302,20 @@ fun HudButtonRow(
             pad = buttonPaddingH(size),
             textStyle = buttonTextStyle(style, size),
             presses = presses,
+            fillCell = fillCell,
         )
     } else {
         Row(
-            modifier,
+            modifier.then(if (fillCell) Modifier.fillMaxWidth() else Modifier),
             horizontalArrangement = Arrangement.spacedBy(Tokens.Layout.ACTION_GAP_DP.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             buttons.forEachIndexed { i, b ->
                 val press = presses?.getOrNull(i) ?: rememberHudPress()
                 HudButton(
-                    b.label, enabled = b.enabled, selected = b.selected,
-                    contentDescription = b.contentDescription, press = press, onClick = b.onClick,
+                    b.label, if (fillCell) Modifier.weight(1f) else Modifier,
+                    enabled = b.enabled, selected = b.selected,
+                    contentDescription = b.contentDescription, press = press, fillCell = fillCell, onClick = b.onClick,
                 )
             }
         }
@@ -407,13 +416,17 @@ private fun SegmentStrip(
     pad: Dp,
     textStyle: TextStyle,
     presses: List<HudPress>?,
+    fillCell: Boolean = false,
 ) {
     val c = CybrTheme.tokens.colors
     val alive = segments.any { it.enabled }
     val frame = if (alive) c.redDim else c.disabled
-    Box(modifier.heightIn(min = Touch), contentAlignment = Alignment.Center) {
+    Box(
+        modifier.then(if (fillCell) Modifier.fillMaxWidth() else Modifier).heightIn(min = Touch),
+        contentAlignment = Alignment.Center,
+    ) {
         Row(
-            Modifier.height(Touch).drawWithContent {
+            Modifier.then(if (fillCell) Modifier.fillMaxWidth() else Modifier).height(Touch).drawWithContent {
                 drawContent()
                 val box = this.size
                 val ltr = layoutDirection == LayoutDirection.Ltr
@@ -433,7 +446,8 @@ private fun SegmentStrip(
                 val place = segmentPlace(i, segments.size)
                 val last = i == segments.lastIndex
                 Box(
-                    Modifier.fillMaxHeight().widthIn(min = segment.minWidth)
+                    Modifier.then(if (fillCell) Modifier.weight(1f) else Modifier)
+                        .fillMaxHeight().widthIn(min = segment.minWidth)
                         .hudPress(press, segment.enabled, role = segment.role, pulseGlitch = true, onClick = segment.onClick)
                         .semantics {
                             segment.contentDescription?.let { contentDescription = it }
@@ -442,7 +456,7 @@ private fun SegmentStrip(
                     contentAlignment = Alignment.Center,
                 ) {
                     Box(
-                        Modifier.height(visual).widthIn(min = segment.minWidth).drawWithContent {
+                        (if (fillCell) Modifier.fillMaxSize() else Modifier.height(visual).widthIn(min = segment.minWidth)).drawWithContent {
                             val box = this.size
                             val ltr = layoutDirection == LayoutDirection.Ltr
                             val shape = polygonPath(segmentOutline(box.width, box.height, cut.toPx(), place, ltr))

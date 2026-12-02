@@ -583,10 +583,21 @@ class LayoutV151Test {
     }
 
     @Test fun shotTimePicker() = shot("time-picker.png") {
-        PickerBoard {
-            Column(verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(16.dp)) {
-                HudTimePickerPanel(java.time.LocalTime.of(9, 30), {}, {})
-                HudTimePickerPanel(java.time.LocalTime.of(21, 5), {}, {}, is24Hour = false)
+        val c = CybrTheme.tokens.colors
+        Column(Modifier.background(c.bg).padding(16.dp), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(16.dp)) {
+            Text("  360DP", style = CybrTheme.tokens.type.data, color = c.textMuted)
+            Box(Modifier.width(360.dp).padding(horizontal = 24.dp)) {
+                Column(verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(16.dp)) {
+                    HudTimePickerPanel(java.time.LocalTime.of(9, 30), {}, {})
+                    HudTimePickerPanel(java.time.LocalTime.of(21, 5), {}, {}, is24Hour = false)
+                }
+            }
+            Text("  411DP", style = CybrTheme.tokens.type.data, color = c.textMuted)
+            Box(Modifier.width(411.dp).padding(horizontal = 24.dp)) {
+                Column(verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(16.dp)) {
+                    HudTimePickerPanel(java.time.LocalTime.of(9, 30), {}, {})
+                    HudTimePickerPanel(java.time.LocalTime.of(21, 5), {}, {}, is24Hour = false)
+                }
             }
         }
     }

@@ -19,6 +19,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.composed
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.drawWithContent
@@ -70,14 +71,35 @@ fun hudListScrollbarThumb(
 }
 
 /**
+ * The [HudList] scrollbar, as a reusable [Modifier]: a thin ([HUD_LIST_SCROLLBAR_DP]dp) themed
+ * (`redDim`) thumb on the end edge of [state]'s viewport, hidden when everything fits. It is a
+ * position indicator, not a drag handle. [HudList] applies it when `scrollbar = true`; an app can
+ * put it on any `LazyColumn` (or other lazy list) that uses the same [LazyListState].
+ */
+fun Modifier.hudScrollbar(state: LazyListState): Modifier = composed {
+    val thumbColor = CybrTheme.tokens.colors.redDim
+    drawWithContent {
+        drawContent()
+        val info = state.layoutInfo
+        val first = info.visibleItemsInfo.firstOrNull() ?: return@drawWithContent
+        val offsetShare = if (first.size > 0) (-first.offset + info.viewportStartOffset).coerceAtLeast(0) / first.size.toFloat() else 0f
+        val (start, length) = hudListScrollbarThumb(
+            state.firstVisibleItemIndex, offsetShare, info.visibleItemsInfo.size, info.totalItemsCount,
+        ) ?: return@drawWithContent
+        val w = HUD_LIST_SCROLLBAR_DP.dp.toPx()
+        val ltr = layoutDirection == LayoutDirection.Ltr
+        drawRect(thumbColor, Offset(if (ltr) size.width - w else 0f, start * size.height), Size(w, length * size.height))
+    }
+}
+
+/**
  * A scrolling list. [row] draws one item (usually a [HudListRow]); [HudList] adds the separator
  * under it. An empty list shows [empty] with [HudEmptyState] when given. [contentPadding] pads the
  * scrolling area only vertically in practice: horizontal padding would inset the separators, so the
  * rows pad themselves.
  *
  * [state] is the list's scroll state (pass your own to scroll to an item or save the position).
- * [scrollbar] draws a thin ([HUD_LIST_SCROLLBAR_DP]dp) themed thumb on the end edge while the list is
- * longer than the screen; it is a position indicator, not a drag handle.
+ * [scrollbar] draws [Modifier.hudScrollbar] on the list while it is longer than the screen.
  */
 @Composable
 fun <T> HudList(
@@ -94,20 +116,10 @@ fun <T> HudList(
         HudEmptyState(empty, modifier.fillMaxWidth())
         return
     }
-    val thumbColor = CybrTheme.tokens.colors.redDim
-    val barModifier = if (!scrollbar) Modifier else Modifier.drawWithContent {
-        drawContent()
-        val info = state.layoutInfo
-        val first = info.visibleItemsInfo.firstOrNull() ?: return@drawWithContent
-        val offsetShare = if (first.size > 0) (-first.offset + info.viewportStartOffset).coerceAtLeast(0) / first.size.toFloat() else 0f
-        val (start, length) = hudListScrollbarThumb(
-            state.firstVisibleItemIndex, offsetShare, info.visibleItemsInfo.size, info.totalItemsCount,
-        ) ?: return@drawWithContent
-        val w = HUD_LIST_SCROLLBAR_DP.dp.toPx()
-        val ltr = layoutDirection == LayoutDirection.Ltr
-        drawRect(thumbColor, Offset(if (ltr) size.width - w else 0f, start * size.height), Size(w, length * size.height))
-    }
-    LazyColumn(modifier.fillMaxWidth().then(barModifier), state = state, contentPadding = contentPadding) {
+    LazyColumn(
+        modifier.fillMaxWidth().then(if (scrollbar) Modifier.hudScrollbar(state) else Modifier),
+        state = state, contentPadding = contentPadding,
+    ) {
         items(items, key = key) { item ->
             Column(Modifier.fillMaxWidth()) {
                 row(item)

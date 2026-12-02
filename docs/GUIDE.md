@@ -29,17 +29,17 @@ Code is MIT (`LICENSE`); the fonts stay under the OFL. Rules for contributors: `
 
 ```sh
 git submodule add https://github.com/Oni3xe/ChromeKit.git chromekit
-git -C chromekit checkout v1.5.1        # always a release tag
+git -C chromekit checkout v1.5.2        # always a release tag
 git add .gitmodules chromekit
 ```
 
 Clones then need `git clone --recurse-submodules` or `git submodule update --init`. To move to a
-new kit release: `git -C chromekit fetch --tags && git -C chromekit checkout v1.5.1` (or the newest tag), regenerate
+new kit release: `git -C chromekit fetch --tags && git -C chromekit checkout v1.5.2` (or the newest tag), regenerate
 (step 3), commit the new pin. Never edit files inside `chromekit/` from an app repo.
 
 ### 2. Pin the tokens version and describe the app in `chromekit.json`
 
-`chromekit.version` (repo root) holds the tokens version the app is on, e.g. `1.2.0` (ChromeKit v1.5.1 still ships tokens 1.2.0); the generator
+`chromekit.version` (repo root) holds the tokens version the app is on, e.g. `1.2.0` (ChromeKit v1.5.2 still ships tokens 1.2.0); the generator
 refuses tokens of another version. A deprecated fallback still reads `cybrcore.version` if the new
 file is missing. `chromekit.json` (repo root) configures both tools:
 
@@ -138,7 +138,7 @@ What the module provides:
   - `HudButton`, `HudTab`, `HudActionBar` with the `[ ... ]` menu (`HudMenuHost`, `HudMenuState`);
   - `HudButtonRow`, `HudTabRow` and `HudSegmentedButtons`: Segmented merges a row into one strip; Classic and Terminal stay separate controls (`HudButtons.kt`);
   - `HudHeaderDivider` (1dp frame line) and `HudGlitchHeader` / `HudGlitchText` (scanlines and a press-triggered band glitch);
-  - `HudHeader`, `hudScreenFrame`, `HudWindow`, `hudPanel`, `HudRule`, `HudTextField` (block cursor; `minLines`/`maxLines` for a multi-line field), `HudDatePicker` / `HudTimePicker` (dialogs) with `HudDatePickerButton` / `HudTimePickerButton`, `HudProgress`, `HudEmptyState`;
+  - `HudHeader`, `hudScreenFrame`, `HudWindow`, `hudPanel`, `HudRule`, `HudTextField` (block cursor; `minLines`/`maxLines` for a multi-line field), `HudList` / `Modifier.hudScrollbar`, `HudDatePicker` / `HudTimePicker` (dialogs) with `HudDatePickerButton` / `HudTimePickerButton`, `HudProgress`, `HudEmptyState`;
   - `ChamferShape`, `LocalReduceMotion` and `systemReduceMotion`.
 - `theme/CybrTheme.kt` (`com.oni3xe.chromekit.theme`): `CybrTheme`, `CybrTokens` and its colours, type, spacing and shapes, `ChromekitTokens` (deprecated alias: `CybrcoreTokens`), `Rajdhani`, `JetBrainsMono`, `LocalButtonStyle`, `LocalButtonSize`.
 - `ButtonStyle` and `ButtonSize` live in the views source set (`android/src/views/java`) so a Views launcher can name them without Compose. Ids: `classic`, `terminal`, `segmented`, `regular`, `compact`. `fromId` returns Classic or Regular for anything else.
@@ -227,7 +227,7 @@ submodule and call the reusable workflow; no deploy key or extra secret is neede
 
 The rules, sizes and open questions are in [LAYOUT-V2.md](LAYOUT-V2.md). In short, for every Oni app (OniLauncher is exempt):
 
-1. Three kinds of button. **Tabs** (top, `HudNavTabs`, fixed look, Settings is always the last tab at the far right: a full `SETTINGS` tab with four tabs or fewer, a square 3-bar icon tab with more). **Action buttons** (bottom, `HudDock`, fixed card, at most **3**, only the size scales). **In-window buttons** (`HudWindowButton`, the launcher's style, Segmented when none: never a plain box).
+1. Three kinds of button. **Tabs** (top, `HudNavTabs`, fixed look, Settings is always the last tab at the far right: a full `SETTINGS` tab with four tabs or fewer, a square 3-bar icon tab with more). **Action buttons** (bottom, `HudDock`, fixed card, at most **3**, only the size scales). **In-window buttons** (`HudWindowButton`, the launcher's style, Segmented when none: never a plain box; `fillCell` fills a keypad cell).
 2. The dock card is the OniFit command: a chamfered panel (`hudPanel`), a theme-colour bar on the start edge, `[ LABEL ]`, the `hudPress(..., pulseGlitch = true)` path. Back is lower right and asks first when the page was edited (`rememberHudBackGuard`). **Cancel is retired**: `HudDock` rejects an action labelled Cancel; Back replaces it. **The slots are fixed and apps cannot reorder them**: the far right is always Back (edit and detail screens, `HudDockEnd.Back`) or More (main screens, `HudDockEnd.More`); with two buttons the primary is left, with three the secondary is left and the primary is the center. Use `HudEditDock` (`[ DELETE ] [ SAVE ] [ BACK ]`, or `[ SAVE ] [ BACK ]`) on every create/edit form and `HudMainDock` (`[ CREATE ] [ MORE ]`, `[ SEARCH ] [ CREATE ] [ MORE ]`) on main screens. A tab-less app's Settings button is the secondary (`hudSettingsAction`) and counts toward the 3.
 3. Every field in a form starts at the same x. Labels sit in a fixed column, so a short label (`END`) and a long one (`LOCATION`) don't push the fields apart. A second label and field on one row (`START` date beside `TIME`) uses a second fixed column, and that pair lines up on every row.
 

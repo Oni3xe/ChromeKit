@@ -17,6 +17,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
@@ -116,6 +117,7 @@ fun HudDatePickerPanel(
 ) {
     require(min == null || max == null || !min.isAfter(max)) { "min $min is after max $max." }
     val t = CybrTheme.tokens
+    val locale = LocalConfiguration.current.locales[0]
     val start = initial.let { d -> if (min != null && d.isBefore(min)) min else if (max != null && d.isAfter(max)) max else d }
     var selected by remember { mutableStateOf(start) }
     var shown by remember { mutableStateOf(YearMonth.from(start)) }
@@ -131,7 +133,7 @@ fun HudDatePickerPanel(
                 contentDescription = "Previous month", onClick = { shown = shown.minusMonths(1) },
             )
             Text(
-                shown.month.getDisplayName(DateTextStyle.FULL, Locale.getDefault()).uppercase() + " " + shown.year,
+                shown.month.getDisplayName(DateTextStyle.FULL, locale).uppercase() + " " + shown.year,
                 style = t.type.label, color = t.colors.cyan, textAlign = TextAlign.Center, modifier = Modifier.weight(1f),
             )
             HudWindowButton(
@@ -142,7 +144,7 @@ fun HudDatePickerPanel(
         Row(Modifier.fillMaxWidth()) {
             hudWeekdays(firstDayOfWeek).forEach { d ->
                 Text(
-                    d.getDisplayName(DateTextStyle.NARROW, Locale.getDefault()).uppercase(),
+                    d.getDisplayName(DateTextStyle.NARROW, locale).uppercase(),
                     style = t.type.label, color = t.colors.textMuted, textAlign = TextAlign.Center, modifier = Modifier.weight(1f),
                 )
             }
@@ -215,6 +217,8 @@ fun HudTimePicker(
 /**
  * The panel inside [HudTimePicker]: the time in cyan, an HOUR row (`-` `+`), a MINUTE row (`-5` `-1` `+1`
  * `+5`), AM / PM when not [is24Hour], and `Back` / `Set`. Hour and minute wrap on their own ([hudStepTime]).
+ * Step labels sit above their buttons and the rows fill the width (`fillCell`), so the panel is not cramped
+ * at 360dp or 411dp.
  */
 @Composable
 fun HudTimePickerPanel(
@@ -228,13 +232,14 @@ fun HudTimePickerPanel(
     var time by remember { mutableStateOf(initial.withSecond(0).withNano(0)) }
     Column(
         modifier.fillMaxWidth().hudPanel().padding(Tokens.Space.S16.dp),
-        verticalArrangement = Arrangement.spacedBy(Tokens.Space.S12.dp),
+        verticalArrangement = Arrangement.spacedBy(Tokens.Space.S16.dp),
     ) {
         Text("// PICK TIME", style = t.type.header, color = t.colors.red)
         Text(
             (if (is24Hour) HudTimeFormat24 else HudTimeFormat12).format(time).uppercase(),
             style = t.type.display, color = t.colors.cyan, textAlign = TextAlign.Center,
-            modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Time ${HudTimeFormat24.format(time)}" },
+            modifier = Modifier.fillMaxWidth().padding(vertical = Tokens.Space.S8.dp)
+                .semantics { contentDescription = "Time ${HudTimeFormat24.format(time)}" },
         )
         StepRow("Hour") {
             HudWindowButtonRow(
@@ -242,6 +247,7 @@ fun HudTimePickerPanel(
                     HudRowButton("-", contentDescription = "Hour down") { time = hudStepTime(time, hours = -1) },
                     HudRowButton("+", contentDescription = "Hour up") { time = hudStepTime(time, hours = 1) },
                 ),
+                Modifier.fillMaxWidth(), fillCell = true,
             )
         }
         StepRow("Minute") {
@@ -252,6 +258,7 @@ fun HudTimePickerPanel(
                     HudRowButton("+1", contentDescription = "Minute up") { time = hudStepTime(time, minutes = 1) },
                     HudRowButton("+5", contentDescription = "Minutes up 5") { time = hudStepTime(time, minutes = 5) },
                 ),
+                Modifier.fillMaxWidth(), fillCell = true,
             )
         }
         if (!is24Hour) {
@@ -261,6 +268,7 @@ fun HudTimePickerPanel(
                         HudRowButton("AM", selected = time.hour < 12) { if (time.hour >= 12) time = time.minusHours(12) },
                         HudRowButton("PM", selected = time.hour >= 12) { if (time.hour < 12) time = time.plusHours(12) },
                     ),
+                    Modifier.fillMaxWidth(), fillCell = true,
                 )
             }
         }
@@ -269,6 +277,7 @@ fun HudTimePickerPanel(
                 HudRowButton("Back", onClick = onDismiss),
                 HudRowButton("Set", onClick = { onPick(time) }),
             ),
+            Modifier.fillMaxWidth(), fillCell = true,
         )
     }
 }
@@ -276,9 +285,9 @@ fun HudTimePickerPanel(
 @Composable
 private fun StepRow(label: String, content: @Composable () -> Unit) {
     val t = CybrTheme.tokens
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Tokens.Space.S12.dp)) {
-        Text(label.uppercase(), style = t.type.label, color = t.colors.textMuted, modifier = Modifier.padding(end = Tokens.Space.S4.dp))
-        Box(Modifier.weight(1f)) { content() }
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Tokens.Space.S8.dp)) {
+        Text(label.uppercase(), style = t.type.label, color = t.colors.textMuted)
+        content()
     }
 }
 

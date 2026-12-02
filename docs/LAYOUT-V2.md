@@ -1,7 +1,7 @@
-# Oni layout standard v2 (ChromeKit 1.5.0, patched in 1.5.1)
+# Oni layout standard v2 (ChromeKit 1.5.0, patched in 1.5.1 and 1.5.2)
 
 Status: in force. Decisions of Oni3xe applied (2026-12-01), see section 12. Implemented in ChromeKit
-v1.5.0 (PR #13, merged) and patched in v1.5.1 (previews in `docs/layout-v2/`). Supersedes the
+v1.5.0 (PR #13, merged) and patched in v1.5.1 and v1.5.2 (previews in `docs/layout-v2/`). Supersedes the
 "navigation standard" of 1.4.0 (`HudBottomBar`), which is kept but deprecated. Tokens are unchanged
 (`chromekit.version` stays 1.2.0). The same text ships in the kit as `docs/LAYOUT-V2.md`.
 
@@ -100,7 +100,7 @@ builds the order:
 
 **More** has two forms (1.5.1). `HudMainDock(primary, onMore = { ... })` opens an app page. `HudMainDock(primary, moreItems = listOf(HudMoreItem(...)), secondary?)`
 (`HudDockEnd.MoreMenu`) opens the kit's **More menu**: `HudMoreMenu`, an anchored popup list above the dock, right-aligned over the More button, in the
-separator-list style (a full-width thin line between rows, no cards; rows at least 48dp, caps label; 160..280dp wide; scrolls past 360dp). A tap on an
+separator-list style (a full-width thin line between rows, no cards; rows at least 48dp, caps label; 160..280dp wide; scrolls past 360dp). The popup itself (1.5.2) has a raised `surface1` fill and a 2dp theme-accent (`red`) border, so it never reads as bare words over the content behind it. A tap on an
 item closes the menu and then runs it; a tap outside or the system back closes it; a disabled item ignores taps. `HudMoreMenuContent` is the same list
 without the popup (previews). Menu items are actions: navigation to a page of the app is still a More page or a tab.
 
@@ -156,10 +156,12 @@ Page-specific words are allowed for a primary or secondary action (`Start`, `Pla
 - **Fallback is Segmented** (`ButtonStyle.WINDOW_FALLBACK`): when the launcher is absent, not trusted, or the app does not follow it,
   and the user never chose a local style. Applies to `ThemeSettings`, `resolveTheme`, `ChromekitThemeState.get` and `ChromekitTheme` defaults.
   A stored local choice still wins. A launcher that is present but publishes no style also gets Segmented (`ButtonStyle.fromLauncher`). A published Classic still wins; a published id the kit does not know stays Classic (fail closed).
+- `HudWindowButton(..., fillCell: Boolean = false)` and `HudWindowButtonRow(..., fillCell: Boolean = false)` (1.5.2): when `fillCell` is true the chrome fills the cell it is given (pass `Modifier.weight` in a keypad row or column, or a fixed-size parent; a row with `fillCell` shares its width equally). The default is off, so existing buttons stay wrap-content. Keypads should use this instead of a `minWidth` hack.
 - **No in-window button is a plain box.** Date/time pickers (`[ PICK DATE ]`, `[ PICK TIME ]`), form helpers and dialogs use `HudWindowButton` / `HudWindowButtonRow`; `HudButton` itself draws the clipped Segmented style by default.
 - Date and time pickers (1.5.1): `HudDatePickerButton` / `HudTimePickerButton` are in-window buttons showing the picked value (`2026-12-01`, `09:30`), and open
   `HudDatePicker` / `HudTimePicker`, kit dialogs (panel, theme tokens, month grid or steppers). Buttons are `BACK` and `SET`; there is no Cancel (Back is the
   retreat). Disabled days (outside `min`..`max`) are dim and ignore taps. See `docs/layout-v2/date-picker.png`, `time-picker.png`.
+  The time picker (1.5.2) is not cramped at 360dp or 411dp: step labels sit above their buttons, the stepper rows fill the width (`fillCell`), and vertical spacing is `S16`. Previews: `time-picker-360.png`, `time-picker-411.png`.
 - Where they are used: the buttons by the SMS message bar (send, attach), buttons inside editing menus and dialogs
   (including the Back confirmation), calculator keys, picker rows (date, time, colour), and named exceptions below.
 - Exceptions list (changes need Oni3xe's OK): calculator keypad, SMS composer, Back confirmation, import preview commit/cancel,
@@ -179,6 +181,7 @@ each row, the active theme's row selected (cyan fill, 4dp cyan bar), no card, bo
   selected row uses the `cyanDeep` fill and a cyan 4dp start bar.
 - Subtitles (message previews) are one line (`maxLines = 1`, `softWrap = false`). The kit never draws an ellipsis (check_standard); an app that wants one trims the string itself.
 - 1.5.1 list options: `HudList(state = ..., scrollbar = true)` (hoisted `LazyListState`; thin themed scrollbar, hidden when everything fits).
+  1.5.2 exposes that thumb as `Modifier.hudScrollbar(state: LazyListState)`; `HudList` uses it internally, and an app can put it on any `LazyColumn` that owns the same state.
   `HudListRow(leading = { avatar })` keeps the avatar inside the row and inside the press fill. `dimmed = true` is a muted row that still takes taps
   (archived, read-only); `enabled = false` is the one that ignores them.
 - Grids of boxes (cards, tiles) are not lists and are not allowed for list data. Settings sections use `HudRule` headings, not boxes.
@@ -238,7 +241,7 @@ Robolectric tests (`demo/app/src/test`, `LayoutV2Test`): rendered dock cards equ
 `[ SEARCH ] [ CREATE ] [ MORE ]` with More flush to the right gutter; edit dock is `[ DELETE ] [ SAVE ] [ BACK ]` / `[ SAVE ] [ BACK ]` with Back flush right;
 tab-less app has Settings flush left and More flush right; Back/More/Cancel as actions throw; clean Back leaves, dirty Back shows the confirmation and Keep/Discard behave;
 Settings tab is the far-right tab under Classic, Terminal and Segmented launcher styles; hamburger tab is 48dp; separators are full width and rows
-have no gap; (1.5.1, `LayoutV151Test`) 3 page tabs + SETTINGS and 3-button docks never clip a label at 280..411dp (the text's own width is compared with the room its box gave it), the More menu opens above the dock and its items run, tabs expose Role.Tab and selected, theme rows run edge to edge. They also write the previews in `docs/layout-v2/`.
+have no gap; (1.5.1, `LayoutV151Test`) 3 page tabs + SETTINGS and 3-button docks never clip a label at 280..411dp (the text's own width is compared with the room its box gave it), the More menu opens above the dock and its items run, tabs expose Role.Tab and selected, theme rows run edge to edge. They also write the previews in `docs/layout-v2/`. (1.5.2, `LayoutV152Test`) the More menu fill is a raised surface against the page, `fillCell` keypad keys share a row, `Modifier.hudScrollbar` draws on a plain `LazyColumn`, and the time picker does not clip at 360 or 411dp (previews `time-picker-360.png`, `time-picker-411.png`, `window-buttons-fill-cell.png`).
 
 ## 12. Decisions and ambiguities
 
@@ -271,7 +274,7 @@ a byte forces every app to regenerate). The numbers in it are still used. Its pr
 | `tabs.position`, `capacity`, `overflow`, `shortLabels` | start-aligned, capacity `floor((W-24+8)/88)`, last tab becomes `[ ... ]` | tabs fill the row evenly; Settings is the far-right tab; no overflow tab; fit is measured (section 2) |
 | `actionBar` | bottom, start-aligned, `[ ... ]` overflow, 4-5 actions on wide screens | the dock: at most 3 buttons in fixed slots, far right Back or More, the More menu replaces `[ ... ]` (section 3) |
 | `listRow.divider` | `red.deep 1dp, inset to the gutters` | full width, edge to edge (section 6) |
-| `menuPanel` | anchored panel with chamfer and frame | `HudMoreMenu`: separator list in a popup (section 3) |
+| `menuPanel` | anchored panel with chamfer and frame | `HudMoreMenu`: separator list in a popup, raised `surface1` fill and 2dp `red` border (section 3) |
 | `button` | `[ LABEL ]` | in-window buttons follow the launcher style, Segmented by default (section 5) |
 
 A tokens version bump from the design vault is the moment to rewrite that prose.

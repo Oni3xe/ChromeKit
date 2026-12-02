@@ -34,7 +34,9 @@ import com.oni3xe.chromekit.theme.CybrTheme
  * Layout standard v2, the More menu. MORE is the far-right dock button on a main screen. An app
  * either opens its own More page from it (HudMainDock(onMore = ...)) or lets the kit open this
  * menu: an anchored popup list above the dock in the separator-list style (no cards, a full-width
- * thin separator between rows), right-aligned over the More button.
+ * thin separator between rows), right-aligned over the More button. The popup sits on a raised
+ * surface (`surface1`) with a 2dp theme-accent (`red`) border, so it never reads as bare words
+ * over the content behind it.
  */
 
 /**
@@ -80,7 +82,8 @@ private class AboveAnchorEnd(private val gapPx: Int) : PopupPositionProvider {
 }
 
 /**
- * The More menu: [items] as a separator list in a popup above its anchor. Call it inside the
+ * The More menu: [items] as a separator list in a popup above its anchor, on a raised
+ * `surface1` fill with a 2dp accent (`red`) border. Call it inside the
  * layout of the More button (as [HudDock] does for `HudDockEnd.MoreMenu`); it opens above that
  * layout, right-aligned. A tap on an item closes it ([onDismiss]) and then runs the item. A tap
  * outside, or the system back, calls [onDismiss]. Items are at least 48dp tall.
@@ -110,8 +113,8 @@ fun HudMoreMenuContent(items: List<HudMoreItem>, onDismiss: () -> Unit, modifier
         modifier.width(IntrinsicSize.Max)
             .widthIn(min = HUD_MORE_MENU_MIN_WIDTH_DP.dp, max = HUD_MORE_MENU_MAX_WIDTH_DP.dp)
             .heightIn(max = HUD_MORE_MENU_MAX_HEIGHT_DP.dp)
-            .background(t.colors.bg)
-            .border(Tokens.Shape.BORDER_DP.dp, t.colors.redDeep)
+            .background(t.colors.surface1)
+            .border(Tokens.Shape.FOCUS_RING_DP.dp, t.colors.red)
             .verticalScroll(rememberScrollState())
             .semantics { contentDescription = "More menu" },
     ) {
