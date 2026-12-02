@@ -24,6 +24,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -86,6 +87,41 @@ fun HudBottomCommand(
     press: HudPress = rememberHudPress(),
     onClick: () -> Unit,
 ) {
+    HudCommandCard(
+        face = buttonLabel(label),
+        modifier = modifier,
+        subtitle = subtitle,
+        accent = accent,
+        enabled = enabled,
+        visualHeight = hudBottomCommandHeight(compact),
+        faceStyle = CybrTheme.tokens.type.header,
+        contentDescription = contentDescription,
+        press = press,
+        onClick = onClick,
+    )
+}
+
+/**
+ * The one card behind every bottom command ([HudBottomCommand], [HudDock]): chamfered panel
+ * ([hudPanel]), an accent bar on the start edge, [face] in [faceStyle], an optional subtitle.
+ * [centered] centres the face (the dock does). The card is [visualHeight] tall inside a slot of at least the 48dp touch target, and the press
+ * (latch, haptic, glow, header glitch via `pulseGlitch = true`) is on the slot.
+ */
+@Composable
+internal fun HudCommandCard(
+    face: String,
+    modifier: Modifier,
+    subtitle: String?,
+    accent: Color,
+    enabled: Boolean,
+    visualHeight: Dp,
+    faceStyle: TextStyle,
+    contentDescription: String?,
+    press: HudPress,
+    onClick: () -> Unit,
+    padding: Dp = Tokens.Space.S12.dp,
+    centered: Boolean = false,
+) {
     val t = CybrTheme.tokens
     val l = look(press, enabled, selected = false, normalFill = Color.Transparent)
     val cut = t.shapes.panelCut
@@ -93,21 +129,9 @@ fun HudBottomCommand(
     val subtitleColor = if (!enabled || press.phase == PressPhase.Pressed) l.label else t.colors.textMuted
     val accentColor = if (enabled) accent else t.colors.disabled
     val line = subtitle?.takeIf { it.isNotEmpty() }
-    Row(
-        modifier.fillMaxWidth().height(hudBottomCommandHeight(compact))
-            .drawBehind {
-                if (!l.glow) return@drawBehind
-                val b = Tokens.Shape.BORDER_DP.dp.toPx()
-                val cutPx = cut.toPx()
-                val ltr = layoutDirection == LayoutDirection.Ltr
-                Tokens.Glow.STROKES_DP.forEachIndexed { i, o ->
-                    drawPath(
-                        polygonPath(opposingChamferOutline(size.width, size.height, cutPx, o.dp.toPx(), ltr)),
-                        t.colors.red.copy(alpha = Tokens.Glow.ALPHA[i]),
-                        style = Stroke(b * 2),
-                    )
-                }
-            }
+    val touch = maxOf(visualHeight, Tokens.Layout.BUTTON_TOUCH_HEIGHT_DP.dp)
+    Box(
+        modifier.fillMaxWidth().height(touch)
             .hudPress(press, enabled, role = Role.Button, pulseGlitch = true, onClick = onClick)
             .then(
                 if (contentDescription != null) {
@@ -115,31 +139,50 @@ fun HudBottomCommand(
                 } else {
                     Modifier
                 },
-            )
-            .hudPanel()
-            .drawWithContent {
-                if (l.fill.alpha > 0f) drawRect(l.fill)
-                drawContent()
-                if (press.focused) {
-                    val r = Tokens.Shape.FOCUS_RING_DP.dp.toPx()
-                    val ltr = layoutDirection == LayoutDirection.Ltr
-                    drawPath(
-                        polygonPath(opposingChamferOutline(size.width, size.height, cut.toPx(), -r / 2f, ltr)),
-                        t.colors.cyanBright,
-                        style = Stroke(r),
-                    )
-                }
-            },
-        verticalAlignment = Alignment.CenterVertically,
+            ),
+        contentAlignment = Alignment.Center,
     ) {
-        Box(Modifier.width(Tokens.Space.S4.dp).fillMaxHeight().background(accentColor))
-        Column(
-            Modifier.weight(1f).padding(horizontal = Tokens.Space.S12.dp),
-            verticalArrangement = Arrangement.spacedBy(Tokens.Space.S4.dp, Alignment.CenterVertically),
+        Row(
+            Modifier.fillMaxWidth().height(visualHeight)
+                .drawBehind {
+                    if (!l.glow) return@drawBehind
+                    val b = Tokens.Shape.BORDER_DP.dp.toPx()
+                    val cutPx = cut.toPx()
+                    val ltr = layoutDirection == LayoutDirection.Ltr
+                    Tokens.Glow.STROKES_DP.forEachIndexed { i, o ->
+                        drawPath(
+                            polygonPath(opposingChamferOutline(size.width, size.height, cutPx, o.dp.toPx(), ltr)),
+                            t.colors.red.copy(alpha = Tokens.Glow.ALPHA[i]),
+                            style = Stroke(b * 2),
+                        )
+                    }
+                }
+                .hudPanel()
+                .drawWithContent {
+                    if (l.fill.alpha > 0f) drawRect(l.fill)
+                    drawContent()
+                    if (press.focused) {
+                        val r = Tokens.Shape.FOCUS_RING_DP.dp.toPx()
+                        val ltr = layoutDirection == LayoutDirection.Ltr
+                        drawPath(
+                            polygonPath(opposingChamferOutline(size.width, size.height, cut.toPx(), -r / 2f, ltr)),
+                            t.colors.cyanBright,
+                            style = Stroke(r),
+                        )
+                    }
+                },
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(buttonLabel(label), style = t.type.header, color = titleColor, maxLines = 1, softWrap = false)
-            if (line != null) {
-                Text(line.uppercase(), style = t.type.data, color = subtitleColor, maxLines = 1, softWrap = false)
+            Box(Modifier.width(Tokens.Space.S4.dp).fillMaxHeight().background(accentColor))
+            Column(
+                Modifier.weight(1f).padding(horizontal = padding),
+                verticalArrangement = Arrangement.spacedBy(Tokens.Space.S4.dp, Alignment.CenterVertically),
+                horizontalAlignment = if (centered) Alignment.CenterHorizontally else Alignment.Start,
+            ) {
+                Text(face, style = faceStyle, color = titleColor, maxLines = 1, softWrap = false)
+                if (line != null) {
+                    Text(line.uppercase(), style = t.type.data, color = subtitleColor, maxLines = 1, softWrap = false)
+                }
             }
         }
     }
@@ -165,6 +208,11 @@ data class HudBottomAction(
  * screen. Tabs stay at the top ([HudTabRow]). Anything else the count rejects: [requireHudBottomCount].
  * [compact] draws the short cards (a form's SAVE / CANCEL row) in the same style.
  */
+@Deprecated(
+    "Layout standard v2: use HudDock (compact, vertically scaling, Back with confirmation). Behaviour is unchanged.",
+    ReplaceWith("HudDock"),
+    level = DeprecationLevel.WARNING,
+)
 @Composable
 fun HudBottomBar(
     actions: List<HudBottomAction>,
@@ -198,6 +246,11 @@ fun HudBottomBar(
 /**
  * [HudBottomBar] under the name of the bottom-command row. Same layout, same count rule, same insets.
  */
+@Deprecated(
+    "Layout standard v2: use HudDock (compact, vertically scaling, Back with confirmation). Behaviour is unchanged.",
+    ReplaceWith("HudDock"),
+    level = DeprecationLevel.WARNING,
+)
 @Composable
 fun HudBottomActions(
     actions: List<HudBottomAction>,
@@ -205,5 +258,6 @@ fun HudBottomActions(
     compact: Boolean = false,
     windowInsets: WindowInsets = WindowInsets.navigationBars,
 ) {
+    @Suppress("DEPRECATION")
     HudBottomBar(actions, modifier, compact, windowInsets)
 }

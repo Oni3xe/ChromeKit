@@ -37,6 +37,10 @@ import com.oni3xe.chromekit.rememberHudPress
  * app's own sections in [appOptions] (the extension point; use [ChromekitSection] for each). In the
  * launcher it also shows the "Apply this theme to all cybr apps" checkbox.
  */
+@Deprecated(
+    "Layout standard v2: theme lives in the Settings page. Use ChromekitSettingsContent behind the Settings tab; Back is the dock's.",
+    level = DeprecationLevel.WARNING,
+)
 @Composable
 fun ChromekitCustomizationScreen(
     onBack: () -> Unit,
@@ -50,18 +54,34 @@ fun ChromekitCustomizationScreen(
             title = { Text("// CUSTOMIZATION", style = t.type.header, color = t.colors.red) },
             status = { HudButton("Back", onClick = onBack) },
         )
-        Column(
-            Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(t.spacing.gutter),
-            verticalArrangement = Arrangement.spacedBy(t.spacing.xl),
-        ) {
-            ChromekitSection("Theme") {
-                ThemeSyncControls(state)
-                ChromekitThemePicker(state)
-                ChromekitToggleRow("Glass panels (blurred background on Android 12+)", state.glass) { state.useGlass(it) }
-                ChromekitToggleRow("Shadow (neon glow around panels)", state.shadow) { state.useShadow(it) }
-            }
-            appOptions()
+        ChromekitSettingsContent(state, appOptions)
+    }
+}
+
+/**
+ * The body of the Settings page (layout standard v2): the THEME section (launcher sync row, picker,
+ * glass, shadow) first, then the app's own sections in [appOptions]. It scrolls and carries no
+ * header and no Back button: the Settings tab (or the dock's Settings button) opens the page and
+ * the dock's Back leaves it. Theme always lives here.
+ */
+@Composable
+fun ChromekitSettingsContent(
+    state: ChromekitThemeState = rememberChromekitThemeState(),
+    appOptions: @Composable ColumnScope.() -> Unit = {},
+    modifier: Modifier = Modifier,
+) {
+    val t = CybrTheme.tokens
+    Column(
+        modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(t.spacing.gutter),
+        verticalArrangement = Arrangement.spacedBy(t.spacing.xl),
+    ) {
+        ChromekitSection("Theme") {
+            ThemeSyncControls(state)
+            ChromekitThemePicker(state)
+            ChromekitToggleRow("Glass panels (blurred background on Android 12+)", state.glass) { state.useGlass(it) }
+            ChromekitToggleRow("Shadow (neon glow around panels)", state.shadow) { state.useShadow(it) }
         }
+        appOptions()
     }
 }
 

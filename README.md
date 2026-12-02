@@ -33,7 +33,7 @@ as a Gradle module:
 
 ```sh
 git submodule add https://github.com/Oni3xe/ChromeKit.git chromekit
-git -C chromekit checkout v1.4.0        # always pin a release tag
+git -C chromekit checkout v1.5.0        # always pin a release tag
 ```
 
 `settings.gradle.kts`:
@@ -94,51 +94,47 @@ so it stays in sync with the API.
 
 All Kotlin lives under `android/src/main/java/com/oni3xe/chromekit/`.
 
-## Navigation and forms
+## Layout standard v2
 
-Every Oni app uses the same navigation and the same form grid.
+Every Oni app (OniLauncher is exempt) has exactly three kinds of button. The full rules, sizes and open questions are in [docs/LAYOUT-V2.md](docs/LAYOUT-V2.md); previews are in [`docs/layout-v2/`](docs/layout-v2/).
 
-1. Navigation buttons sit at the **bottom** of the screen. Only tabs sit at the top. A button that belongs to the page content stays where that content puts it (`HudButton` is unchanged).
-2. The bottom bar is **two commands, three at most**. Each command is the OniFit card: a chamfered panel, a colour bar on the start edge, `[ LABEL ]` in header type, and a smaller subtitle under it (`WORKOUT`).
-3. In a form, **every field starts at the same x**. Labels sit in one fixed-width column, so `TITLE` and `LOCATION` don't push their fields apart. A second label and field on the same row (`START` date beside `TIME`) uses a second fixed column, so that pair lines up on every row.
+| Kind | Where | Look | Component |
+|---|---|---|---|
+| Tab | top | fixed Classic chamfered tab; the leftmost tab is always **Settings**, which shrinks to a 3-bar icon when space is short | `HudNavTabs` |
+| Action button | bottom | one fixed card (OniFit's); only the size changes, and it scales vertically so it is never a box; Back is lower right and asks first if something was edited | `HudDock`, `HudBackGuard` |
+| In-window button | inside windows: dialogs, editing menus, the SMS message bar, calculator keys | the launcher's button style, **Segmented** when the launcher is absent | `HudWindowButton`, `HudWindowButtonRow` |
+
+Theme lives inside the Settings page (`ChromekitSettingsContent`). Apps without tabs put a Settings button at the lower left of the dock (`HudDock(onSettings = ...)`). Listed items are never boxes: `HudList` / `HudListRow` draw rows with a full-width thin separator under each. In a form, every field starts at the same x (`HudForm` / `HudFormRow`, see [docs/GUIDE.md](docs/GUIDE.md)).
 
 ```kotlin
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.ui.Modifier
-import com.oni3xe.chromekit.HudBottomAction
-import com.oni3xe.chromekit.HudBottomBar
-import com.oni3xe.chromekit.HudGlitchHeader
-import com.oni3xe.chromekit.HudRowTab
-import com.oni3xe.chromekit.HudTabRow
-import com.oni3xe.chromekit.theme.ChromekitTheme
-import com.oni3xe.chromekit.theme.CybrTheme
-
 @Composable
-fun WorkoutScreen(onCreate: () -> Unit, onStart: () -> Unit) {
+fun LayoutV2Screen(events: List<String>, onCreate: () -> Unit, onLeave: () -> Unit) {
     ChromekitTheme {
-        val colors = CybrTheme.tokens.colors
+        val t = CybrTheme.tokens
+        var tab by remember { mutableStateOf("Today") }
+        var settings by remember { mutableStateOf(false) }
+        val back = rememberHudBackGuard(dirty = false, onBack = onLeave)   // dirty = true makes Back ask first
         Column(Modifier.fillMaxSize()) {
-            HudGlitchHeader(title = "// ONIFIT", status = "READY") {
-                HudTabRow(listOf(
-                    HudRowTab("Train", "Train", selected = true) {},
-                    HudRowTab("Log", "Log") {},
-                ))
-            }
-            Spacer(Modifier.weight(1f))                 // page content sits above the bar
-            HudBottomBar(listOf(
-                HudBottomAction("Create", colors.green, onCreate, subtitle = "Workout"),
-                HudBottomAction("Start", colors.cyan, onStart, subtitle = "Workout"),
-            ))
+            HudHeader(title = { Text("// ONITIME", style = t.type.header, color = t.colors.red) }, status = {})
+            HudNavTabs(
+                tabs = listOf("Today", "Week").map { n -> HudRowTab(n, n, selected = !settings && tab == n) { tab = n; settings = false } },
+                settingsSelected = settings,
+                onSettings = { settings = true },
+                modifier = Modifier.padding(horizontal = t.spacing.gutter),
+            )
+            if (settings) ChromekitSettingsContent(modifier = Modifier.weight(1f))
+            else HudList(events, Modifier.weight(1f)) { HudListRow(it, subtitle = "09:00") }
+            HudDock(listOf(HudDockAction("Create", t.colors.green, onCreate)), back = back)
         }
     }
 }
 ```
 
-`HudBottomBar` throws if the list isn't 2 or 3. One command on its own is `HudBottomCommand`. A form's SAVE / CANCEL row is the same bar with `compact = true`. The form grid is `HudForm` / `HudFormRow` (see [docs/GUIDE.md](docs/GUIDE.md)). Pressing a command pulses the header glitch, same as `HudButton`.
+`HudDock` holds 1 to 5 buttons in total (Settings and Back included) and throws otherwise. This screen is compiled in the demo app ([`LayoutV2Example.kt`](demo/app/src/main/java/com/oni3xe/chromekit/demo/LayoutV2Example.kt)).
 
-This screen is compiled in the demo app ([`NavStandardExample.kt`](demo/app/src/main/java/com/oni3xe/chromekit/demo/NavStandardExample.kt)).
+### Moving from the 1.4.0 navigation standard
+
+`HudBottomBar` / `HudBottomActions` (2 or 3 tall cards with a subtitle) are deprecated but unchanged; replace them with `HudDock`. `ChromekitCustomizationScreen` is deprecated; show `ChromekitSettingsContent` behind the Settings tab instead. `HudTabRow` / `HudTab` still follow the launcher style (OniLauncher keeps them); other apps move to `HudNavTabs`.
 
 ## Run the tests
 

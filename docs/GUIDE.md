@@ -29,17 +29,17 @@ Code is MIT (`LICENSE`); the fonts stay under the OFL. Rules for contributors: `
 
 ```sh
 git submodule add https://github.com/Oni3xe/ChromeKit.git chromekit
-git -C chromekit checkout v1.4.0        # always a release tag
+git -C chromekit checkout v1.5.0        # always a release tag
 git add .gitmodules chromekit
 ```
 
 Clones then need `git clone --recurse-submodules` or `git submodule update --init`. To move to a
-new kit release: `git -C chromekit fetch --tags && git -C chromekit checkout v1.4.0` (or the newest tag), regenerate
+new kit release: `git -C chromekit fetch --tags && git -C chromekit checkout v1.5.0` (or the newest tag), regenerate
 (step 3), commit the new pin. Never edit files inside `chromekit/` from an app repo.
 
 ### 2. Pin the tokens version and describe the app in `chromekit.json`
 
-`chromekit.version` (repo root) holds the tokens version the app is on, e.g. `1.2.0` (ChromeKit v1.4.0 still ships tokens 1.2.0); the generator
+`chromekit.version` (repo root) holds the tokens version the app is on, e.g. `1.2.0` (ChromeKit v1.5.0 still ships tokens 1.2.0); the generator
 refuses tokens of another version. A deprecated fallback still reads `cybrcore.version` if the new
 file is missing. `chromekit.json` (repo root) configures both tools:
 
@@ -368,9 +368,9 @@ recomposes immediately when it changes. `CybrTheme` keeps working unchanged (Red
 
 `ButtonStyle` is `Classic` (today's `[ LABEL ]` button and chamfered tab), `Terminal` (`> LABEL`
 in JetBrains Mono over a 1dp underline) or `Segmented` (one chamfered strip). `ButtonSize` is
-`Regular` (today's 40dp button, 36dp tab) or `Compact` (28dp chrome). The kit default is Classic
-and Regular: the same bracket label, the same heights, the same padding and the same type as the
-current controls. `CybrTheme` and `ChromekitTheme` provide `LocalButtonStyle` and
+`Regular` (today's 40dp button, 36dp tab) or `Compact` (28dp chrome). With v1.5.0 (layout standard v2, in-window buttons) the unstored default is Segmented and Regular;
+Classic + Regular is still today's bracket label with the same heights, padding and type. Tabs and the
+bottom dock do not follow the style (`HudNavTabs`, `HudDock`). `CybrTheme` and `ChromekitTheme` provide `LocalButtonStyle` and
 `LocalButtonSize`. `HudButton`, `HudTab` and the action bar read them. A row of buttons is
 `HudButtonRow`; a tab bar is `HudTabRow`. Under Classic and Terminal those rows stay separate
 controls with the usual gap. Under Segmented they merge into one strip (the same drawing as
@@ -429,8 +429,8 @@ Tab slots use `tabLayoutHeight`: at least the 48dp touch target, taller only whe
 is 28dp. Terminal and Segmented at Regular grow to the 40dp button chrome. The chrome is a
 minimum, so a long label can grow it; Classic + Regular keeps the exact 36dp height.
 
-An app can set a different unstored default without changing the kit default. The launcher wants
-Segmented for itself:
+An app can set a different unstored default without changing the kit default (for example Classic
+for an app that wants the old look). The launcher passes Segmented for itself:
 
 ```kotlin
 ChromekitTheme(defaultButtonStyle = ButtonStyle.Segmented) { /* launcher UI */ }
@@ -438,8 +438,8 @@ ChromekitTheme(defaultButtonStyle = ButtonStyle.Segmented) { /* launcher UI */ }
 ChromekitThemeState.get(context, allowDebug = BuildConfig.DEBUG, defaultButtonStyle = ButtonStyle.Segmented)
 ```
 
-A stored id wins. A later `get` that passes Classic does not clear a Segmented default already
-noted, and an unknown stored id falls back to Classic or Regular, not to the app default.
+A stored id wins. A later `get` that passes anything but the kit default (Segmented) replaces the
+unstored default, and an unknown stored id falls back to Classic or Regular, not to the app default.
 `useButtonStyle` / `useButtonSize` persist the choice and, while following the launcher, copy the
 launcher's look and break away, the same as `useGlass`.
 

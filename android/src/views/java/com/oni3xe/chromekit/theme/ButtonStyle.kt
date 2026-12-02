@@ -20,6 +20,13 @@ enum class ButtonStyle(val id: String) {
 
     companion object {
         fun fromId(id: String?): ButtonStyle = entries.firstOrNull { it.id == id } ?: Classic
+
+        /**
+         * Layout standard v2: the style of in-window buttons when no launcher style applies (the
+         * launcher is absent, not trusted, or not followed) and the user never chose one locally.
+         * [fromId] still maps an unknown or missing wire id to [Classic] (fail closed).
+         */
+        val WINDOW_FALLBACK: ButtonStyle = Segmented
     }
 }
 

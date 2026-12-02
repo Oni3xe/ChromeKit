@@ -129,7 +129,7 @@ class ChromekitThemeState internal constructor(
      * A stored choice is left alone.
      */
     internal fun noteAppDefault(style: ButtonStyle, size: ButtonSize) {
-        if (style != ButtonStyle.Classic) settings.defaultButtonStyle = style
+        if (style != ButtonStyle.WINDOW_FALLBACK) settings.defaultButtonStyle = style
         if (size != ButtonSize.Regular) settings.defaultButtonSize = size
         localButtonStyle = settings.buttonStyle
         localButtonSize = settings.buttonSize
@@ -204,13 +204,13 @@ class ChromekitThemeState internal constructor(
          * true the state keeps trusting the debug key; false never downgrades it.
          *
          * [defaultButtonStyle] and [defaultButtonSize] are the unstored local choice (kit default
-         * Classic and Regular). The launcher passes [ButtonStyle.Segmented] for itself. A non-default
+         * Segmented and Regular). The launcher passes [ButtonStyle.Segmented] for itself. A non-default
          * sticks if a later call passes the kit default; a stored id always wins.
          */
         fun get(
             context: Context,
             allowDebug: Boolean = false,
-            defaultButtonStyle: ButtonStyle = ButtonStyle.Classic,
+            defaultButtonStyle: ButtonStyle = ButtonStyle.WINDOW_FALLBACK,
             defaultButtonSize: ButtonSize = ButtonSize.Regular,
         ): ChromekitThemeState = synchronized(this) {
             val app = context.applicationContext
@@ -234,13 +234,13 @@ class ChromekitThemeState internal constructor(
 /**
  * [ChromekitThemeState.get] for Compose; pass [allowDebug] = `BuildConfig.DEBUG`.
  * [defaultButtonStyle] and [defaultButtonSize] are this app's unstored defaults (the launcher passes
- * [ButtonStyle.Segmented]). The kit-wide default stays Classic and Regular. A stored choice wins,
+ * [ButtonStyle.Segmented]). The kit-wide default is Segmented and Regular (layout standard v2). A stored choice wins,
  * and a later call that passes the kit default does not clear a non-default already noted.
  */
 @Composable
 fun rememberChromekitThemeState(
     allowDebug: Boolean = false,
-    defaultButtonStyle: ButtonStyle = ButtonStyle.Classic,
+    defaultButtonStyle: ButtonStyle = ButtonStyle.WINDOW_FALLBACK,
     defaultButtonSize: ButtonSize = ButtonSize.Regular,
 ): ChromekitThemeState {
     val context = LocalContext.current

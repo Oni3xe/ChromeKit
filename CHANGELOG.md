@@ -1,5 +1,38 @@
 # Changelog
 
+## v1.5.0 (tokens 1.2.0, 2026-12-01)
+
+Layout standard v2: three kinds of button, one Settings tab, one dock, separator lists. Tokens are
+unchanged, so apps keep `chromekit.version` at `1.2.0`; bump the submodule pin only. Full rules,
+sizes and open questions: [docs/LAYOUT-V2.md](docs/LAYOUT-V2.md). Previews: `docs/layout-v2/`.
+Every existing public function keeps its signature; two are deprecated (warning only).
+
+- Tabs (top). `HudNavTabs` puts a Settings tab on the left, then the page tabs. The look is fixed
+  (Classic, Regular) and ignores the launcher's button style. `hudNavTabLayout` picks Full (80dp tabs),
+  Compact (56dp, `SET`) or Hamburger (Settings becomes a 48dp three-bar icon tab); `hudNavTabMax` is the
+  tab limit. `HudTab`, `HudTabRow` and `HudButtonRow` are unchanged.
+- Action buttons (bottom). `HudDock` holds 1 to 5 buttons: an optional lower-left Settings button
+  (`onSettings`, for apps without tabs), the page's `HudDockAction`s, and an optional lower-right Back
+  (`back`). Same card as `HudBottomCommand`, no subtitle. The size changes with the count and scales
+  vertically: `hudDockMetrics` gives each card 30% of its width as height, clamped to 40..52dp (the touch
+  target stays 48dp), with three label tiers (`HudDockLabel`: `[ LABEL ]`, bare label, `shortLabel`).
+  `HudBottomBar` and `HudBottomActions` are deprecated (behaviour unchanged); `HudBottomCommand` is
+  unchanged. The shared card is `HudCommandCard`.
+- Back with confirmation. `HudBackGuard` / `rememberHudBackGuard(dirty, onBack)`: Back leaves at once when
+  nothing was edited and otherwise asks. The system back goes through the same guard. `HudBackConfirmDialog`
+  and `HudBackConfirmPanel` are the window (`[ KEEP EDITING ]`, `[ DISCARD ]`); `HudDock` hosts it.
+- In-window buttons. `HudWindowButton` and `HudWindowButtonRow` are `HudButton` / `HudButtonRow` under the
+  name of the third kind: they follow the launcher's style and size. **Behaviour change:** the style an app
+  gets when no launcher style applies and the user never chose one is now Segmented
+  (`ButtonStyle.WINDOW_FALLBACK`), not Classic. `ThemeSettings`, `ResolvedTheme`, `resolveTheme`,
+  `ChromekitThemeState.get` and `rememberChromekitThemeState` default to it. A stored choice and a launcher
+  style still win; unknown wire ids are still Classic.
+- Lists. `HudList`, `HudListRow` and `HudSeparator`: no boxes, a full-width 1dp separator under every row.
+- Settings page. `ChromekitSettingsContent` is the body of the old Customization screen without its header and
+  Back button (theme first, then the app's sections). `ChromekitCustomizationScreen` is deprecated (behaviour
+  unchanged).
+- CI. The new `Hud*` files are in the `hud` list of `chromekit.json`, so they get the strict HUD checks.
+
 ## v1.4.0 (tokens 1.2.0, 2026-12-01)
 
 Navigation and form standard. Tokens are unchanged, so apps keep `chromekit.version` at `1.2.0`;
