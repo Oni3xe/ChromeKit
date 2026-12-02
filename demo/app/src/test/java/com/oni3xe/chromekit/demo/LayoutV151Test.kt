@@ -23,6 +23,15 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
+import com.oni3xe.chromekit.theme.ButtonStyle
+import com.oni3xe.chromekit.HudTextField
+import com.oni3xe.chromekit.HudTimePickerPanel
+import com.oni3xe.chromekit.HudTimePickerButton
+import com.oni3xe.chromekit.HudTimePicker
+import com.oni3xe.chromekit.HudDatePickerPanel
+import com.oni3xe.chromekit.HudDatePickerButton
+import com.oni3xe.chromekit.HudDatePicker
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
@@ -294,6 +303,249 @@ class LayoutV151Test {
         }
     }
 
+    // ---- 1.5.1 additions: list state and scrollbar, leading, dimmed, multi-line, pickers -------------
+
+    @Test fun aTapOnTheLeadingAvatarPressesTheWholeRow() {
+        var taps = 0
+        rule.setContent {
+            CybrTheme {
+                Box(Modifier.width(360.dp)) {
+                    HudListRow("Ada", Modifier.testTag("row"), subtitle = "online", leading = { Box(Modifier.size(40.dp).testTag("avatar")) }, onClick = { taps++ })
+                }
+            }
+        }
+        rule.waitForIdle()
+        val row = rule.onNodeWithTag("row").getUnclippedBoundsInRoot()
+        val av = rule.onNodeWithTag("avatar", useUnmergedTree = true).getUnclippedBoundsInRoot()
+        assertTrue("the avatar is inside the row, after the gutter", av.left.value >= row.left.value + Tokens.Space.GUTTER - 0.6f)
+        assertTrue(av.right.value <= row.right.value && av.bottom.value <= row.bottom.value)
+        rule.onNodeWithTag("avatar", useUnmergedTree = true).performClick()
+        rule.runOnIdle { assertEquals(1, taps) }
+    }
+
+    @Test fun selectingARowWithAnAvatarDoesNotMoveTheAvatar() {
+        var sel by mutableStateOf(false)
+        rule.setContent {
+            CybrTheme { Box(Modifier.width(360.dp)) { HudListRow("Ada", selected = sel, leading = { Box(Modifier.size(40.dp).testTag("avatar")) }, onClick = {}) } }
+        }
+        rule.waitForIdle()
+        val before = rule.onNodeWithTag("avatar", useUnmergedTree = true).getUnclippedBoundsInRoot().left
+        rule.runOnIdle { sel = true }
+        rule.waitForIdle()
+        assertEquals(before.value, rule.onNodeWithTag("avatar", useUnmergedTree = true).getUnclippedBoundsInRoot().left.value, 0.01f)
+    }
+
+    @Test fun aDimmedRowIsStillTappableAndSaysSo() {
+        var taps = 0
+        rule.setContent {
+            CybrTheme {
+                Column(Modifier.width(360.dp)) {
+                    HudListRow("Archived", Modifier.testTag("dim"), dimmed = true, onClick = { taps++ })
+                    HudListRow("Off", Modifier.testTag("off"), enabled = false, onClick = { taps += 100 })
+                }
+            }
+        }
+        rule.waitForIdle()
+        rule.onNodeWithTag("dim").performClick()
+        rule.runOnIdle { assertEquals(1, taps) }
+        rule.onNodeWithTag("dim").assert(SemanticsMatcher("Dimmed") { it.config.getOrNull(SemanticsProperties.StateDescription) == "Dimmed" })
+        rule.onNodeWithTag("off").performClick()
+        rule.runOnIdle { assertEquals("a disabled row ignores the tap", 1, taps) }
+    }
+
+    @Test fun listTakesAStateAndDrawsAThinScrollbarOnlyWhenAsked() {
+        lateinit var state: androidx.compose.foundation.lazy.LazyListState
+        var bar by mutableStateOf(false)
+        rule.setContent {
+            CybrTheme {
+                state = androidx.compose.foundation.lazy.rememberLazyListState()
+                Box(Modifier.size(360.dp, 400.dp).background(CybrTheme.tokens.colors.bg).testTag("list")) {
+                    HudList(List(60) { "Item $it" }, state = state, scrollbar = bar) { HudListRow(it) }
+                }
+            }
+        }
+        rule.waitForIdle()
+        fun edgePixels(): Int {
+            val img = rule.onNodeWithTag("list").captureToImage()
+            val px = IntArray(img.width * img.height)
+            img.readPixels(px)
+            val bg = px[0]
+            var n = 0
+            // the 2 px just inside the end edge, skipping the 1dp separators by counting only runs taller than 4px
+            for (x in img.width - 3 until img.width - 1) {
+                var run = 0
+                for (y in 0 until img.height) {
+                    if (px[y * img.width + x] != bg) run++ else { if (run > 4) n += run; run = 0 }
+                }
+                if (run > 4) n += run
+            }
+            return n
+        }
+        val without = edgePixels()
+        rule.runOnIdle { bar = true }
+        rule.waitForIdle()
+        val with = edgePixels()
+        assertTrue("scrollbar drawn: $with vs $without", with > without + 100)
+        rule.runOnIdle { kotlinx.coroutines.runBlocking { state.scrollToItem(30) } }
+        rule.waitForIdle()
+        assertTrue("the hoisted state scrolled the list", state.firstVisibleItemIndex >= 29)
+        rule.onNodeWithText("Item 30").assertExists()
+    }
+
+    @Test fun noScrollbarWhenTheListFits() {
+        var bar by mutableStateOf(true)
+        rule.setContent {
+            CybrTheme { Box(Modifier.size(360.dp, 600.dp).background(CybrTheme.tokens.colors.bg).testTag("list")) { HudList(listOf("a", "b"), scrollbar = bar) { HudListRow(it) } } }
+        }
+        rule.waitForIdle()
+        val img = rule.onNodeWithTag("list").captureToImage()
+        val px = IntArray(img.width * img.height)
+        img.readPixels(px)
+        val bg = px[0]
+        var run = 0
+        var tall = 0
+        for (y in 0 until img.height) { if (px[y * img.width + img.width - 2] != bg) run++ else { if (run > 4) tall++; run = 0 } }
+        assertEquals(0, tall)
+    }
+
+    @Test fun multilineFieldGrowsToMaxLinesAndSingleLineIsUnchanged() {
+        rule.setContent {
+            CybrTheme {
+                Column(Modifier.width(360.dp)) {
+                    HudTextField("one line", {}, Modifier.testTag("f1"))
+                    HudTextField("", {}, Modifier.testTag("f3"), label = "Notes", minLines = 3, maxLines = 3)
+                    HudTextField("a\nb\nc\nd\ne", {}, Modifier.testTag("f5"), minLines = 1, maxLines = 5)
+                    HudTextField("a\nb\nc\nd\ne\nf\ng\nh", {}, Modifier.testTag("f3cap"), minLines = 1, maxLines = 3)
+                }
+            }
+        }
+        rule.waitForIdle()
+        fun h(tag: String) = rule.onNodeWithTag(tag).getUnclippedBoundsInRoot().let { (it.bottom.value - it.top.value).toDouble() }
+        assertEquals("single line keeps its 48dp slot", Tokens.Layout.BUTTON_TOUCH_HEIGHT_DP.toDouble(), h("f1"), 0.6)
+        assertTrue("minLines 3 is taller than one line: ${h("f3")} vs ${h("f1")}", h("f3") > h("f1") + 24)
+        assertTrue("five lines are taller than three: ${h("f5")} vs ${h("f3")}", h("f5") > h("f3") + 20)
+        assertEquals("eight lines stop at maxLines 3", h("f3"), h("f3cap"), 6.0)
+    }
+
+    @Test fun multilineRejectsMaxBelowMin() {
+        val thrown = runCatching {
+            rule.setContent { CybrTheme { HudTextField("", {}, minLines = 3, maxLines = 2) } }
+        }.exceptionOrNull()
+        var c = thrown
+        var found = false
+        while (c != null) { if (c is IllegalArgumentException && c.message?.contains("maxLines") == true) found = true; c = c.cause }
+        assertTrue("got $thrown", found)
+    }
+
+    @Test fun datePickerPicksADayInANextMonthAndSetReturnsIt() {
+        var picked: java.time.LocalDate? = null
+        rule.setContent { CybrTheme { HudDatePicker(java.time.LocalDate.of(2026, 12, 1), { picked = it }, {}) } }
+        rule.waitForIdle()
+        rule.onNodeWithText("// PICK DATE").assertExists()
+        rule.onNodeWithText("DECEMBER 2026").assertExists()
+        rule.onNodeWithContentDescription("2026-12-01").assertIsSelected()
+        rule.onNodeWithContentDescription("Next month").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithText("JANUARY 2027").assertExists()
+        rule.onNodeWithContentDescription("2027-01-15").performClick()
+        rule.onNodeWithContentDescription("2027-01-15").assertIsSelected()
+        rule.onNodeWithText("SET").performClick()
+        rule.runOnIdle { assertEquals(java.time.LocalDate.of(2027, 1, 15), picked) }
+    }
+
+    @Test fun datePickerHonoursTheRangeAndClampsTheStart() {
+        var picked: java.time.LocalDate? = null
+        rule.setContent {
+            CybrTheme {
+                HudDatePicker(
+                    java.time.LocalDate.of(2026, 12, 1), { picked = it }, {},
+                    min = java.time.LocalDate.of(2026, 12, 5), max = java.time.LocalDate.of(2026, 12, 20),
+                )
+            }
+        }
+        rule.waitForIdle()
+        rule.onNodeWithContentDescription("2026-12-05").assertIsSelected()
+        rule.onNodeWithContentDescription("2026-12-03").performClick() // disabled: ignored
+        rule.onNodeWithContentDescription("2026-12-05").assertIsSelected()
+        rule.onNodeWithContentDescription("2026-12-25").performClick() // disabled: ignored
+        rule.onNodeWithContentDescription("2026-12-05").assertIsSelected()
+        rule.onNodeWithContentDescription("2026-12-12").performClick()
+        rule.onNodeWithText("SET").performClick()
+        rule.runOnIdle { assertEquals(java.time.LocalDate.of(2026, 12, 12), picked) }
+    }
+
+    @Test fun backDismissesWithoutPicking() {
+        var picked = 0
+        var dismissed = 0
+        rule.setContent { CybrTheme { HudDatePicker(java.time.LocalDate.of(2026, 12, 1), { picked++ }, { dismissed++ }) } }
+        rule.waitForIdle()
+        rule.onNodeWithText("BACK").performClick()
+        rule.runOnIdle { assertEquals(0, picked); assertEquals(1, dismissed) }
+    }
+
+    @Test fun timePickerStepsHoursAndMinutes() {
+        var picked: java.time.LocalTime? = null
+        rule.setContent { CybrTheme { HudTimePicker(java.time.LocalTime.of(23, 30), { picked = it }, {}) } }
+        rule.waitForIdle()
+        rule.onNodeWithText("23:30").assertExists()
+        rule.onNodeWithContentDescription("Hour up").performClick()
+        rule.onNodeWithText("00:30").assertExists()
+        rule.onNodeWithContentDescription("Minutes up 5").performClick()
+        rule.onNodeWithContentDescription("Minute down").performClick()
+        rule.onNodeWithText("00:34").assertExists()
+        rule.onNodeWithText("SET").performClick()
+        rule.runOnIdle { assertEquals(java.time.LocalTime.of(0, 34), picked) }
+    }
+
+    @Test fun twelveHourPickerHasAmPm() {
+        var picked: java.time.LocalTime? = null
+        rule.setContent { CybrTheme { HudTimePicker(java.time.LocalTime.of(9, 30), { picked = it }, {}, is24Hour = false) } }
+        rule.waitForIdle()
+        rule.onNodeWithText("09:30 AM").assertExists()
+        rule.onNodeWithText("PM").performClick()
+        rule.onNodeWithText("09:30 PM").assertExists()
+        rule.onNodeWithText("SET").performClick()
+        rule.runOnIdle { assertEquals(java.time.LocalTime.of(21, 30), picked) }
+    }
+
+    @Test fun pickerButtonsAreInWindowButtonsThatOpenTheDialogs() {
+        var date by mutableStateOf<java.time.LocalDate?>(null)
+        var time by mutableStateOf<java.time.LocalTime?>(null)
+        rule.setContent {
+            CybrTheme {
+                Column {
+                    HudDatePickerButton(date, { date = it })
+                    HudTimePickerButton(time, { time = it })
+                }
+            }
+        }
+        rule.waitForIdle()
+        // segmented by default: bare caps, never a plain box and never bracketed
+        rule.onNodeWithText("PICK DATE").assertExists()
+        rule.onNodeWithText("PICK TIME").assertExists()
+        rule.onAllNodesWithText("[ PICK DATE ]").assertCountEquals(0)
+        rule.onNodeWithText("PICK DATE").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithText("// PICK DATE").assertExists()
+        rule.onNodeWithText("SET").performClick()
+        rule.waitForIdle()
+        rule.runOnIdle { assertTrue(date != null) }
+        rule.onAllNodesWithText("// PICK DATE").assertCountEquals(0)
+        rule.onNodeWithText(java.time.format.DateTimeFormatter.ISO_LOCAL_DATE.format(date)).assertExists()
+        rule.onNodeWithText("PICK TIME").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithText("// PICK TIME").assertExists()
+        rule.onNodeWithText("BACK").performClick()
+        rule.waitForIdle()
+        rule.runOnIdle { assertEquals("Back leaves the time unchanged", null, time) }
+    }
+
+    @Test fun pickerButtonsFollowTheLauncherStyle() {
+        rule.setContent { CybrTheme(buttonStyle = ButtonStyle.Terminal) { HudDatePickerButton(null, {}) } }
+        rule.waitForIdle()
+        rule.onNodeWithText("> PICK DATE").assertExists()
+    }
+
     // ---- previews -----------------------------------------------------------------------------
 
     @Test fun shotClockTabs411() = shot("tabs-411dp-settings-fits.png") {
@@ -326,6 +578,30 @@ class LayoutV151Test {
         ChromekitTheme { Box(Modifier.size(360.dp, 640.dp).background(CybrTheme.tokens.colors.bg)) { ChromekitSettingsContent() } }
     }
 
+    @Test fun shotDatePicker() = shot("date-picker.png") {
+        PickerBoard { HudDatePickerPanel(java.time.LocalDate.of(2026, 12, 15), {}, {}, max = java.time.LocalDate.of(2026, 12, 28)) }
+    }
+
+    @Test fun shotTimePicker() = shot("time-picker.png") {
+        PickerBoard {
+            Column(verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(16.dp)) {
+                HudTimePickerPanel(java.time.LocalTime.of(9, 30), {}, {})
+                HudTimePickerPanel(java.time.LocalTime.of(21, 5), {}, {}, is24Hour = false)
+            }
+        }
+    }
+
+    @Test fun shotListRows() = shot("list-leading-dimmed-scrollbar.png") { ListRowsBoard() }
+
+    @Test fun shotMultilineField() = shot("text-field-multiline.png") {
+        val c = CybrTheme.tokens.colors
+        Column(Modifier.width(360.dp).background(c.bg).padding(12.dp), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp)) {
+            HudTextField("Gym", {}, label = "Title")
+            HudTextField("Bring the red bag.\nCall Sam about the weekend.\nBuy tape.", {}, label = "Notes", minLines = 3, maxLines = 5)
+            HudTextField("", {}, label = "Notes", placeholder = "Three lines, then it grows", minLines = 3, maxLines = 5)
+        }
+    }
+
     private fun shot(name: String, content: @Composable () -> Unit) {
         rule.setContent { CybrTheme { Box(Modifier.testTag("shot")) { content() } } }
         rule.waitForIdle()
@@ -338,6 +614,31 @@ class LayoutV151Test {
         val dir = File(System.getProperty("chromekit.shots") ?: "build/reports/chromekit-layout-v151")
         dir.mkdirs()
         return File(dir, name)
+    }
+}
+
+@Composable
+private fun PickerBoard(content: @Composable () -> Unit) {
+    Box(Modifier.width(360.dp).background(CybrTheme.tokens.colors.bg).padding(24.dp)) { content() }
+}
+
+@Composable
+private fun ListRowsBoard() {
+    val t = CybrTheme.tokens
+    val people = listOf("Ada Lovelace" to "online", "Grace Hopper" to "09:41", "Linus" to "archived", "Margaret" to "yesterday", "Alan" to "Mon",
+        "Barbara" to "Sun", "Edsger" to "Sat", "Donald" to "Fri", "Ken" to "Thu", "Dennis" to "Wed")
+    Box(Modifier.size(360.dp, 520.dp).background(t.colors.bg)) {
+        HudList(people, scrollbar = true) { (name, sub) ->
+            HudListRow(
+                name, subtitle = sub, dimmed = name == "Linus", selected = name == "Grace Hopper",
+                leading = {
+                    Box(Modifier.size(40.dp).background(t.colors.redDeep), contentAlignment = androidx.compose.ui.Alignment.Center) {
+                        Text(name.take(1), style = t.type.header, color = t.colors.red)
+                    }
+                },
+                onClick = {},
+            )
+        }
     }
 }
 

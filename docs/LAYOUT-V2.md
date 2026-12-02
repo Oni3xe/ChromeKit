@@ -157,6 +157,9 @@ Page-specific words are allowed for a primary or secondary action (`Start`, `Pla
   and the user never chose a local style. Applies to `ThemeSettings`, `resolveTheme`, `ChromekitThemeState.get` and `ChromekitTheme` defaults.
   A stored local choice still wins. A launcher that is present but publishes no style also gets Segmented (`ButtonStyle.fromLauncher`). A published Classic still wins; a published id the kit does not know stays Classic (fail closed).
 - **No in-window button is a plain box.** Date/time pickers (`[ PICK DATE ]`, `[ PICK TIME ]`), form helpers and dialogs use `HudWindowButton` / `HudWindowButtonRow`; `HudButton` itself draws the clipped Segmented style by default.
+- Date and time pickers (1.5.1): `HudDatePickerButton` / `HudTimePickerButton` are in-window buttons showing the picked value (`2026-12-01`, `09:30`), and open
+  `HudDatePicker` / `HudTimePicker`, kit dialogs (panel, theme tokens, month grid or steppers). Buttons are `BACK` and `SET`; there is no Cancel (Back is the
+  retreat). Disabled days (outside `min`..`max`) are dim and ignore taps. See `docs/layout-v2/date-picker.png`, `time-picker.png`.
 - Where they are used: the buttons by the SMS message bar (send, attach), buttons inside editing menus and dialogs
   (including the Back confirmation), calculator keys, picker rows (date, time, colour), and named exceptions below.
 - Exceptions list (changes need Oni3xe's OK): calculator keypad, SMS composer, Back confirmation, import preview commit/cancel,
@@ -175,6 +178,9 @@ each row, the active theme's row selected (cyan fill, 4dp cyan bar), no card, bo
   at most one line), optional trailing content (checkbox, time, chevron). Tap highlights the row (press fill, no glow, no glitch);
   selected row uses the `cyanDeep` fill and a cyan 4dp start bar.
 - Subtitles (message previews) are one line (`maxLines = 1`, `softWrap = false`). The kit never draws an ellipsis (check_standard); an app that wants one trims the string itself.
+- 1.5.1 list options: `HudList(state = ..., scrollbar = true)` (hoisted `LazyListState`; thin themed scrollbar, hidden when everything fits).
+  `HudListRow(leading = { avatar })` keeps the avatar inside the row and inside the press fill. `dimmed = true` is a muted row that still takes taps
+  (archived, read-only); `enabled = false` is the one that ignores them.
 - Grids of boxes (cards, tiles) are not lists and are not allowed for list data. Settings sections use `HudRule` headings, not boxes.
 
 ## 7. Forms
@@ -182,6 +188,8 @@ each row, the active theme's row selected (cyan fill, 4dp cyan bar), no card, bo
 - `HudForm` / `HudFormRow` from 1.4.0 stay: every label sits in a fixed column and **every field starts at the same x**
   (default column 104dp = `ACTION_SLOT_DP`; second pair column 72dp = `MENU_SLOT_DP`).
 - A form scrolls above the dock. The form's dock is `HudEditDock`: `[ DELETE ] [ SAVE ] [ BACK ]` or `[ SAVE ] [ BACK ]`, with no Cancel. Per-field helpers are in-window buttons.
+
+Multi-line fields (1.5.1): `HudTextField(minLines, maxLines)` grows between the two; the label stays at the top. Previews: `docs/layout-v2/text-field-multiline.png`.
 
 ## 8. Color, type, motion
 

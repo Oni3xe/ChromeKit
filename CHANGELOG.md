@@ -20,13 +20,24 @@ pin only. Every public function keeps its signature. New API is additive (defaul
 - Accessibility: every `HudNavTabs` tab (the icon Settings tab too) has `Role.Tab` and `selected` semantics; the row is a `selectableGroup`.
 - `ChromekitThemePicker` rows are separator-list rows (full-width thin line, no card, border or gap); new `bleed` parameter (default 0dp)
   lets the Settings page run them edge to edge.
+- New (kit gaps from the app rollout, all additive with default arguments):
+  - `HudList(..., state: LazyListState = rememberLazyListState(), scrollbar: Boolean = false, row)`: hoist the scroll state; `scrollbar = true`
+    draws a thin (3dp) `redDim` thumb at the end edge, only when the list does not fit (`hudListScrollbarThumb` is the pure maths).
+  - `HudListRow(title, modifier, subtitle, selected, enabled, leading, dimmed, press, trailing, onClick)`: `leading` (avatar, icon) sits inside the row, so
+    the press fill covers it and a tap on it presses the row; selecting a row with `leading` no longer shifts it. `dimmed = true` mutes the row
+    (55% alpha, muted title, `stateDescription "Dimmed"`) but it stays tappable, unlike `enabled = false`. `onClick` is still the last parameter.
+  - `HudTextField(..., minLines = 1, maxLines = 1)`: a multi-line field that grows from `minLines` to `maxLines`; the defaults are the old single line.
+  - `HudPickers.kt`: `HudDatePicker(initial, onPick, onDismiss, modifier, min, max, firstDayOfWeek)` and `HudTimePicker(initial, onPick, onDismiss, modifier, is24Hour)`
+    dialogs (panels `HudDatePickerPanel` / `HudTimePickerPanel` for previews), opened by the in-window buttons `HudDatePickerButton(date, onPick, ...)` and
+    `HudTimePickerButton(time, onPick, ...)`. Built from theme tokens and `HudWindowButton`s (so they follow the launcher button style, Segmented fallback); buttons are
+    `BACK` and `SET` (no Cancel); no Material picker. Pure helpers: `hudMonthGrid`, `hudWeekdays`, `hudDateAllowed`, `hudStepTime`, `hudHour12`.
 - Docs: `docs/LAYOUT-V2.md` status and 1.5.1 rules, README quick tour (no deprecated `HudBottomBar` as the headline), GUIDE and
   AGENTS stale references (UI-Standard v1.1 / `tokens.v1.json`, KATANA `bg`, Classic default), the old `cybr-chromekit` name in the
   workflow comments, and the `(next minor)` wording of v1.3.0. `tokens/tokens.json` is deliberately untouched (its sha256 is in every
   app's generated `Tokens.kt`); LAYOUT-V2.md section 13 lists the superseded `layout` prose.
 - Tags: `v1.4.0` now exists on the merge commit of #12 (`26858d6`); it was missing.
 - Tests: `LayoutV151Test` (Robolectric, tab and dock text never wider than its box at 280..411dp, More menu opens above the dock and runs items,
-  Role.Tab and selected, theme rows edge to edge), `HudNavTabsTest`, `HudDockTest`, `LayoutV2SourceTest`.
+  Role.Tab and selected, theme rows edge to edge), `HudNavTabsTest`, `HudDockTest`, `HudPickersTest`, `LayoutV2SourceTest`; the picker, list, dimmed-row, scrollbar and multi-line cases are in `LayoutV151Test`.
 
 ## v1.5.0 (tokens 1.2.0, tag `v1.5.0`, 2026-12-01)
 
