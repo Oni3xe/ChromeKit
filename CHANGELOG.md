@@ -1,5 +1,24 @@
 # Changelog
 
+## v1.4.0 (tokens 1.2.0, 2026-12-01)
+
+Navigation and form standard. Tokens are unchanged, so apps keep `chromekit.version` at `1.2.0`;
+bump the submodule pin only. No existing public API changed: nothing in `Hud.kt` or `HudButtons.kt`
+was renamed or given a new signature or default.
+
+- Bottom navigation. `HudBottomCommand` is one card: chamfered panel, a theme-colour bar on the
+  start edge, `[ LABEL ]` in header type, optional subtitle in data type. `HudBottomBar` and
+  `HudBottomActions` lay out 2 commands, or 3 at most, at equal width, with the action gutter and
+  16dp above the navigation-bar inset. Any other count throws (`requireHudBottomCount`).
+  `compact = true` is the short SAVE / CANCEL row, same card. The card uses
+  `hudPress(..., pulseGlitch = true)`, so the latch, haptic, press glow and header glitch match
+  `HudButton`. Place the bar at the bottom of the screen. Tabs stay at the top (`HudTabRow`).
+  Buttons inside page content stay `HudButton`. `HudActionBar` is unchanged.
+- Forms. `HudForm`, `HudFormRow` and `HudFormLabelColumn` put every label in a fixed column so
+  every field starts at the same x. The first column defaults to the 104dp action slot; a second
+  label and field on the same row (START date beside TIME) use the 72dp menu slot. Both widths are
+  overridable per form. Pass `HudTextField` with no label of its own.
+
 ## v1.3.0 (tokens 1.2.0, tag `v1.3.0`, 2026-11-30)
 
 Button styles, the header divider and glitch, and the ChromeKit rename. Tokens are unchanged, so
