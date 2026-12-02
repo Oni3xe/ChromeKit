@@ -83,10 +83,10 @@ so it stays in sync with the API.
 | `CybrTheme { }`, `CybrTheme.tokens` | The plain theme (no saved settings). `CybrTheme.tokens.colors.red`, `.type`, `.spacing` are the design values. | `theme/CybrTheme.kt` |
 | `HudButton`, `HudTab`, `HudButtonRow`, `HudTabRow` | Buttons and tabs in three styles (Classic `[ RUN ]`, Terminal `> RUN`, Segmented) and two sizes, picked by the theme. | `Hud.kt`, `HudButtons.kt` |
 | `HudNavTabs` | Top tabs, fixed look; Settings is always the far-right tab (full `SETTINGS` label when it fits, a square 3-bar icon when it does not). Exposes Role.Tab and selected state. | `HudNavTabs.kt` |
-| `HudMainDock`, `HudEditDock`, `HudDock` | The bottom dock, at most 3 buttons in fixed slots (far right is Back or More). `HudMainDock(..., moreItems = ...)` opens the `HudMoreMenu` list above More. | `HudDock.kt`, `HudMoreMenu.kt` |
-| `HudList`, `HudListRow`, `HudSeparator` | Scrolling lists with full-width thin separators, no boxes. Optional `state` and `scrollbar`; rows take `leading` and `dimmed`. | `HudList.kt` |
+| `HudMainDock`, `HudEditDock`, `HudDock` | The bottom dock, at most 3 buttons in fixed slots (far right is Back or More). `HudMainDock(..., moreItems = ...)` opens the `HudMoreMenu` list above More (raised `surface1` fill, 2dp accent border). | `HudDock.kt`, `HudMoreMenu.kt` |
+| `HudList`, `HudListRow`, `HudSeparator`, `Modifier.hudScrollbar` | Scrolling lists with full-width thin separators, no boxes. Optional `state` and `scrollbar`; `Modifier.hudScrollbar(state)` is the same thumb for any lazy list. Rows take `leading` and `dimmed`. | `HudList.kt` |
 | `HudDatePicker`, `HudTimePicker`, `HudDatePickerButton`, `HudTimePickerButton` | Kit-styled date and time dialogs opened by in-window buttons. | `HudPickers.kt` |
-| `HudWindowButton`, `HudWindowButtonRow` | In-window buttons in the launcher's style (Segmented by default). | `HudWindowButton.kt` |
+| `HudWindowButton`, `HudWindowButtonRow` | In-window buttons in the launcher's style (Segmented by default). `fillCell = true` fills a weighted or fixed-size cell (keypads). | `HudWindowButton.kt` |
 | `HudBottomBar`, `HudBottomCommand` | The 1.4.0 bottom bar. `HudBottomBar` and `HudBottomActions` are deprecated, replaced by `HudDock`; `HudBottomCommand` is the card the dock reuses. | `HudBottom.kt` |
 | `HudForm`, `HudFormRow` | Form grid: one fixed label column, so every field starts at the same x. | `HudForm.kt` |
 | `hudPress` | The shared press feel: 140 ms latch, haptic tap, glow. | `Hud.kt` |

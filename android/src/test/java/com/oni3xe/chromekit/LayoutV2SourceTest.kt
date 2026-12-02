@@ -105,4 +105,27 @@ class LayoutV2SourceTest {
         assertTrue(dock.contains("rememberTextMeasurer()"))
         assertTrue(dock.contains("hudDockFace("))
     }
+
+    @Test fun moreMenuHasARaisedSurfaceAndAccentBorder() {
+        val menu = code(src("HudMoreMenu.kt"))
+        assertTrue(menu.contains("t.colors.surface1"))
+        assertTrue(menu.contains("Tokens.Shape.FOCUS_RING_DP.dp"))
+        assertTrue(menu.contains("t.colors.red"))
+        assertFalse("fill is raised, not the page bg", ".background(t.colors.bg)" in menu)
+        assertFalse("border is the accent, not redDeep", "border(Tokens.Shape.BORDER_DP.dp, t.colors.redDeep)" in menu)
+        assertFalse("border is the accent, not redDeep", "border(Tokens.Shape.FOCUS_RING_DP.dp, t.colors.redDeep)" in menu)
+    }
+
+    @Test fun windowButtonsExposeFillCell() {
+        val w = code(src("HudWindowButton.kt"))
+        assertTrue(w.contains("fillCell: Boolean = false"))
+        assertTrue(w.contains("HudButton(label, modifier, enabled, selected, minWidth, fill, contentDescription, press, fillCell, onClick)"))
+        assertTrue(w.contains("HudButtonRow(buttons, modifier, presses, fillCell)"))
+    }
+
+    @Test fun listScrollbarIsAReusableModifier() {
+        val list = code(src("HudList.kt"))
+        assertTrue(list.contains("fun Modifier.hudScrollbar(state: LazyListState)"))
+        assertTrue(list.contains("Modifier.hudScrollbar(state)"))
+    }
 }

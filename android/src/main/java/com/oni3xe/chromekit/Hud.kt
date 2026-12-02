@@ -309,7 +309,8 @@ private fun Modifier.hudFrame(l: Look, focused: Boolean, ringColor: Color, glowC
  *
  * [LocalButtonStyle] and [LocalButtonSize] pick the chrome: Terminal is a `> LABEL` underline,
  * Segmented is one segment of [HudSegmentedButtons]. [press] defaults to a live latch; pass
- * [hudPressPreview] to pin a state.
+ * [hudPressPreview] to pin a state. [fillCell] (default false) makes the chrome fill the cell it
+ * is given (a weighted or fixed-size parent); in-window keypads use it through [HudWindowButton].
  */
 @Composable
 fun HudButton(
@@ -321,21 +322,22 @@ fun HudButton(
     fill: Color = Color.Transparent,
     contentDescription: String? = null,
     press: HudPress = rememberHudPress(),
+    fillCell: Boolean = false,
     onClick: () -> Unit,
 ) {
     val style = LocalButtonStyle.current
     val size = LocalButtonSize.current
     when (style) {
-        ButtonStyle.Classic -> HudButtonClassic(label, modifier, enabled, selected, minWidth, fill, contentDescription, press, size, onClick)
+        ButtonStyle.Classic -> HudButtonClassic(label, modifier, enabled, selected, minWidth, fill, contentDescription, press, size, fillCell, onClick)
         ButtonStyle.Terminal -> TerminalControl(
             buttonFace(style, label), modifier, enabled, selected, press, minWidth,
             buttonVisualHeight(size), Tokens.Layout.BUTTON_TOUCH_HEIGHT_DP.dp, buttonPaddingH(size),
-            buttonTextStyle(style, size), fill, Role.Button, contentDescription, onClick,
+            buttonTextStyle(style, size), fill, Role.Button, contentDescription, fillCell, onClick,
         )
         ButtonStyle.Segmented -> SegmentControl(
             buttonFace(style, label), modifier, enabled, selected, press, minWidth,
             buttonVisualHeight(size), Tokens.Layout.BUTTON_TOUCH_HEIGHT_DP.dp, buttonPaddingH(size),
-            chromeCut(size), buttonTextStyle(style, size), fill, Role.Button, contentDescription, onClick,
+            chromeCut(size), buttonTextStyle(style, size), fill, Role.Button, contentDescription, fillCell, onClick,
         )
     }
 }
@@ -351,6 +353,7 @@ private fun HudButtonClassic(
     contentDescription: String?,
     press: HudPress,
     size: ButtonSize,
+    fillCell: Boolean,
     onClick: () -> Unit,
 ) {
     val t = CybrTheme.tokens
@@ -361,13 +364,14 @@ private fun HudButtonClassic(
     val pad = if (regular) Tokens.Layout.BUTTON_PADDING_H_DP.dp else buttonPaddingH(size)
     val type = if (regular) t.type.label else buttonTextStyle(ButtonStyle.Classic, size)
     Box(
-        modifier.heightIn(min = Tokens.Layout.BUTTON_TOUCH_HEIGHT_DP.dp).widthIn(min = minWidth)
+        modifier.then(if (fillCell) Modifier.fillMaxSize() else Modifier)
+            .heightIn(min = Tokens.Layout.BUTTON_TOUCH_HEIGHT_DP.dp).widthIn(min = minWidth)
             .hudPress(press, enabled, pulseGlitch = true, onClick = onClick)
             .then(if (contentDescription != null) Modifier.semantics { this.contentDescription = contentDescription } else Modifier),
         contentAlignment = Alignment.Center,
     ) {
         Box(
-            Modifier.widthIn(min = minWidth).heightIn(min = visual)
+            (if (fillCell) Modifier.fillMaxSize() else Modifier.widthIn(min = minWidth).heightIn(min = visual))
                 .hudFrame(l, press.focused, t.colors.cyanBright, t.colors.red)
                 .padding(horizontal = pad),
             contentAlignment = Alignment.Center,
@@ -595,12 +599,12 @@ fun HudTab(
         ButtonStyle.Terminal -> TerminalControl(
             tabFace(style, label), modifier, true, selected, press, Tokens.Layout.TAB_WIDTH_DP.dp,
             tabVisualHeight(style, size), tabLayoutHeight(style, size), buttonPaddingH(size),
-            buttonTextStyle(style, size), Color.Transparent, Role.Tab, fullName, onClick,
+            buttonTextStyle(style, size), Color.Transparent, Role.Tab, fullName, onClick = onClick,
         )
         ButtonStyle.Segmented -> SegmentControl(
             tabFace(style, label), modifier, true, selected, press, Tokens.Layout.TAB_WIDTH_DP.dp,
             tabVisualHeight(style, size), tabLayoutHeight(style, size), buttonPaddingH(size),
-            chromeCut(size), buttonTextStyle(style, size), Color.Transparent, Role.Tab, fullName, onClick,
+            chromeCut(size), buttonTextStyle(style, size), Color.Transparent, Role.Tab, fullName, onClick = onClick,
         )
     }
 }

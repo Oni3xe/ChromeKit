@@ -94,6 +94,19 @@ class HudPickersTest {
         assertEquals("09:30 PM", HudTimeFormat12.format(LocalTime.of(21, 30)))
     }
 
+    @Test fun localeIsObservableInTheDatePicker() {
+        val s = code(src("HudPickers.kt"))
+        assertFalse("NonObservableLocale", s.contains("Locale.getDefault()"))
+        assertTrue(s.contains("LocalConfiguration.current.locales[0]"))
+    }
+
+    @Test fun timePickerFillsItsStepperRows() {
+        val s = code(src("HudPickers.kt")).substringAfter("fun HudTimePickerPanel(")
+        assertTrue(s.contains("fillCell = true"))
+        assertTrue(s.contains("Arrangement.spacedBy(Tokens.Space.S16.dp)"))
+        assertFalse("labels no longer sit beside the keys", "Box(Modifier.weight(1f))" in s.substringBefore("fun HudDatePickerButton"))
+    }
+
     @Test fun pickersUseTheKitNotMaterial() {
         val s = code(src("HudPickers.kt"))
         assertTrue(s.contains("HudWindowButton"))
@@ -140,6 +153,8 @@ class HudPickersTest {
         val s = code(src("HudList.kt"))
         assertTrue(s.contains("state: LazyListState"))
         assertTrue(s.contains("scrollbar: Boolean = false"))
+        assertTrue("scrollbar is a reusable modifier", s.contains("fun Modifier.hudScrollbar"))
+        assertTrue("HudList uses the modifier", s.contains("Modifier.hudScrollbar(state)"))
         assertTrue("dimmed stays tappable", s.contains("dimmed: Boolean = false") && !s.contains("enabled && !dimmed"))
         assertFalse(s.contains(".border("))
         // onClick stays the last parameter of the row so a trailing lambda still binds to it

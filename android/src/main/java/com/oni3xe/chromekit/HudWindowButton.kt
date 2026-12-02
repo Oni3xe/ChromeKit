@@ -15,7 +15,9 @@ import androidx.compose.ui.unit.dp
  * follow this style.
  */
 
-/** An in-window button. Same chrome and behaviour as [HudButton]; the name is the kind. */
+/** An in-window button. Same chrome and behaviour as [HudButton]; the name is the kind.
+ * [fillCell] makes the chrome fill the cell it is given (a `Modifier.weight` in a row or column,
+ * or a fixed-size parent), so a keypad does not need a [minWidth] hack. The default is off. */
 @Composable
 fun HudWindowButton(
     label: String,
@@ -26,17 +28,20 @@ fun HudWindowButton(
     fill: Color = Color.Transparent,
     contentDescription: String? = null,
     press: HudPress = rememberHudPress(),
+    fillCell: Boolean = false,
     onClick: () -> Unit,
 ) {
-    HudButton(label, modifier, enabled, selected, minWidth, fill, contentDescription, press, onClick)
+    HudButton(label, modifier, enabled, selected, minWidth, fill, contentDescription, press, fillCell, onClick)
 }
 
-/** A row of in-window buttons. Same chrome and behaviour as [HudButtonRow]. */
+/** A row of in-window buttons. Same chrome and behaviour as [HudButtonRow].
+ * [fillCell] shares the row's width equally and fills each cell; the default is off. */
 @Composable
 fun HudWindowButtonRow(
     buttons: List<HudRowButton>,
     modifier: Modifier = Modifier,
     presses: List<HudPress>? = null,
+    fillCell: Boolean = false,
 ) {
-    HudButtonRow(buttons, modifier, presses)
+    HudButtonRow(buttons, modifier, presses, fillCell)
 }
