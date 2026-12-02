@@ -29,17 +29,17 @@ Code is MIT (`LICENSE`); the fonts stay under the OFL. Rules for contributors: `
 
 ```sh
 git submodule add https://github.com/Oni3xe/ChromeKit.git chromekit
-git -C chromekit checkout v1.5.1        # always a release tag
+git -C chromekit checkout v1.5.2        # always a release tag
 git add .gitmodules chromekit
 ```
 
 Clones then need `git clone --recurse-submodules` or `git submodule update --init`. To move to a
-new kit release: `git -C chromekit fetch --tags && git -C chromekit checkout v1.5.1` (or the newest tag), regenerate
+new kit release: `git -C chromekit fetch --tags && git -C chromekit checkout v1.5.2` (or the newest tag), regenerate
 (step 3), commit the new pin. Never edit files inside `chromekit/` from an app repo.
 
 ### 2. Pin the tokens version and describe the app in `chromekit.json`
 
-`chromekit.version` (repo root) holds the tokens version the app is on, e.g. `1.2.0` (ChromeKit v1.5.1 still ships tokens 1.2.0); the generator
+`chromekit.version` (repo root) holds the tokens version the app is on, e.g. `1.2.0` (ChromeKit v1.5.2 still ships tokens 1.2.0); the generator
 refuses tokens of another version. A deprecated fallback still reads `cybrcore.version` if the new
 file is missing. `chromekit.json` (repo root) configures both tools:
 

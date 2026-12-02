@@ -1,5 +1,16 @@
 # Changelog
 
+## v1.5.2 (tokens 1.2.0, 2026-12-01)
+
+Patch for a lint failure in v1.5.1. Tokens are unchanged (`chromekit.version` stays `1.2.0`); bump the submodule
+pin only. No API or behaviour changes.
+
+- Fix: `HudDatePickerPanel` called `Locale.getDefault()` inside a composable, which trips Android Lint
+  `NonObservableLocale` in `:chromekit` and fails root `lint` for every app pinned to v1.5.1. The locale is
+  now `LocalConfiguration.current.locales[0]`, read in composable scope, so the picker tracks configuration
+  changes. A kit-wide search found no other `Locale.getDefault()` (or similar) uses in composables.
+  The top-level 12-hour formatter still uses the constant `Locale.US`.
+
 ## v1.5.1 (tokens 1.2.0, 2026-12-01)
 
 Patch for the Layout standard v2 rollout. Tokens are unchanged (`chromekit.version` stays `1.2.0`); bump the submodule

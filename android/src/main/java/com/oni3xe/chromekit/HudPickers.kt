@@ -17,6 +17,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
@@ -116,6 +117,7 @@ fun HudDatePickerPanel(
 ) {
     require(min == null || max == null || !min.isAfter(max)) { "min $min is after max $max." }
     val t = CybrTheme.tokens
+    val locale = LocalConfiguration.current.locales[0]
     val start = initial.let { d -> if (min != null && d.isBefore(min)) min else if (max != null && d.isAfter(max)) max else d }
     var selected by remember { mutableStateOf(start) }
     var shown by remember { mutableStateOf(YearMonth.from(start)) }
@@ -131,7 +133,7 @@ fun HudDatePickerPanel(
                 contentDescription = "Previous month", onClick = { shown = shown.minusMonths(1) },
             )
             Text(
-                shown.month.getDisplayName(DateTextStyle.FULL, Locale.getDefault()).uppercase() + " " + shown.year,
+                shown.month.getDisplayName(DateTextStyle.FULL, locale).uppercase() + " " + shown.year,
                 style = t.type.label, color = t.colors.cyan, textAlign = TextAlign.Center, modifier = Modifier.weight(1f),
             )
             HudWindowButton(
@@ -142,7 +144,7 @@ fun HudDatePickerPanel(
         Row(Modifier.fillMaxWidth()) {
             hudWeekdays(firstDayOfWeek).forEach { d ->
                 Text(
-                    d.getDisplayName(DateTextStyle.NARROW, Locale.getDefault()).uppercase(),
+                    d.getDisplayName(DateTextStyle.NARROW, locale).uppercase(),
                     style = t.type.label, color = t.colors.textMuted, textAlign = TextAlign.Center, modifier = Modifier.weight(1f),
                 )
             }

@@ -33,7 +33,7 @@ as a Gradle module:
 
 ```sh
 git submodule add https://github.com/Oni3xe/ChromeKit.git chromekit
-git -C chromekit checkout v1.5.1        # always pin a release tag
+git -C chromekit checkout v1.5.2        # always pin a release tag
 ```
 
 `settings.gradle.kts`:
