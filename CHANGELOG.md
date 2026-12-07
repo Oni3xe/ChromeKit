@@ -1,6 +1,9 @@
 # Changelog
 
-## Unreleased
+## v1.5.3 (tokens 1.2.0, 2026-12-06)
+
+Patch for the `HudTextField` block caret. Tokens are unchanged (`chromekit.version` stays `1.2.0`); bump the submodule
+pin only. Public APIs stay compatible: no new parameters or behaviour changes except the caret position.
 
 - Fix: `HudTextField`'s block caret is drawn where the text really is. It was painted in unscrolled text
   coordinates on the field's viewport, so once the text scrolled the block landed over the last letters of a
