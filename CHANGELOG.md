@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased
+
+- Fix: `HudTextField`'s block caret is drawn where the text really is. It was painted in unscrolled text
+  coordinates on the field's viewport, so once the text scrolled the block landed over the last letters of a
+  long single-line value (clamped to the right edge) and, in a multi-line field past `maxLines`, below the frame
+  after Enter. Multi-line fields now lay the text out at full height inside a scroller owned by the field
+  (capped at `maxLines` lines, caret kept in view), and the block is drawn inside that scroller, so it scrolls
+  with the text and is clipped to the field. Single-line fields mirror Compose's own horizontal scroll to place
+  the block (`CaretScroll`). The block starts at the caret, never over the glyph before it. The stale-layout
+  guard stays: the caret is only read through `cursorRectForLayout`, which also swallows a late
+  out-of-range offset. No API change; field sizes, growth and `maxLines` are unchanged. Preview:
+  `docs/layout-v2/text-field-caret.png`.
+
 ## v1.5.2 (tokens 1.2.0, 2026-12-01)
 
 Patch for the Layout standard v2 rollout. Tokens are unchanged (`chromekit.version` stays `1.2.0`); bump the submodule

@@ -27,9 +27,11 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -65,7 +67,9 @@ import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
@@ -101,6 +105,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.min
+import kotlin.math.roundToInt
 
 /*
  * chromekit 1.1 shared Compose components (UI standard v1.1 "States", "Action bar and menu",
@@ -833,6 +838,10 @@ fun HudRule(modifier: Modifier = Modifier, color: Color = CybrTheme.tokens.color
  * [minLines] and [maxLines] make it a multi-line field (a note body, an address): it is [minLines] lines tall,
  * grows with the text up to [maxLines] and scrolls past that; the label sits on the first line and Enter
  * adds a line. The default 1 / 1 is the single-line field, unchanged. [maxLines] must be at least [minLines].
+ *
+ * The block cursor sits at the caret, after the last letter, and stays inside the field: it scrolls with the text
+ * (a multi-line field is height-capped at [maxLines] lines by a scroller of its own that follows the caret, so
+ * Enter past the last line scrolls instead of drawing below the frame) and is clipped to the field.
  */
 @Composable
 fun HudTextField(
@@ -860,6 +869,26 @@ fun HudTextField(
     val measurer = rememberTextMeasurer()
     val blockW = remember(textStyle) { measurer.measure("0", textStyle).size.width.toFloat() }
     val blink = rememberBlink(focused, shown.selection)
+    // The caret is drawn on the text, so it has to follow the text's scroll. A multi-line field is
+    // laid out at full height inside a scroller owned here (the capped height is [maxLines] lines), so
+    // the offset is known; a single-line field scrolls inside BasicTextField, so [CaretScroll] mirrors it.
+    val density = LocalDensity.current
+    val capPx = remember(textStyle, maxLines, density) {
+        if (multi && maxLines < MAX_CAPPED_LINES) measurer.measure("H" + "\nH".repeat(maxLines - 1), textStyle).size.height else null
+    }
+    val vScroll = rememberScrollState()
+    var viewportH by remember { mutableIntStateOf(0) }
+    // Single-line: mirrors the field's own horizontal scroll. It is advanced in the layout pass, as
+    // Compose's is, so it sees every caret move even when several land in one frame.
+    val hScroll = remember { CaretScroll() }
+    val lastLayout = remember { arrayOfNulls<TextLayoutResult>(1) }
+    var hScrollX by remember { mutableFloatStateOf(0f) }
+    val caretNow = layout?.let { l -> cursorRectForLayout(shown.selection.start, shown.text, l.layoutInput.text.text) { l.getCursorRect(it) } }
+    LaunchedEffect(multi, focused, caretNow?.top, caretNow?.bottom, viewportH, layout?.size?.height) {
+        val c = caretNow ?: return@LaunchedEffect
+        if (!multi || !focused || viewportH <= 0) return@LaunchedEffect
+        scrollFollowTarget(c.top, c.bottom, vScroll.value.toFloat(), viewportH.toFloat())?.let { vScroll.scrollTo(it.roundToInt()) }
+    }
     val frame = when { error -> t.colors.error; focused -> t.colors.cyanBright; else -> t.colors.redDim }
     val width = if (focused && !error) Tokens.Shape.FOCUS_RING_DP.dp else Px1
     Row(
@@ -878,11 +907,12 @@ fun HudTextField(
             onValueChange = { state = it; if (it.text != value) onValueChange(it.text) },
             singleLine = !multi,
             minLines = minLines,
-            maxLines = maxLines,
+            // Multi-line: unbounded here, the scroller below caps the height at [maxLines] lines.
+            maxLines = if (multi) Int.MAX_VALUE else 1,
             textStyle = textStyle.copy(color = t.colors.text),
             // The thin system cursor is hidden; the block is drawn behind the text below.
             cursorBrush = SolidColor(Color.Transparent),
-            onTextLayout = { layout = it },
+            onTextLayout = { layout = it; lastLayout[0] = it },
             keyboardOptions = keyboardOptions,
             keyboardActions = keyboardActions,
             decorationBox = { inner ->
@@ -896,19 +926,47 @@ fun HudTextField(
                     // first line when it wraps at large font scales.
                     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopStart) {
                         if (value.isEmpty() && placeholder != null) Text(placeholder, style = textStyle, color = t.colors.textMuted)
-                        Box(
-                            Modifier.drawBehind {
-                                val l = layout ?: return@drawBehind
-                                if (!focused || !blink.value || !shown.selection.collapsed) return@drawBehind
-                                // The selection moves before onTextLayout. A stale layout throws from getCursorRect.
-                                val offset = cursorOffsetForLayout(shown.selection.start, shown.text, l.layoutInput.text.text)
-                                    ?: return@drawBehind
-                                val r = l.getCursorRect(offset)
-                                // Single-line fields scroll to keep the cursor in view: keep the block inside too.
-                                val x = r.left.coerceIn(0f, (size.width - blockW).coerceAtLeast(0f))
-                                drawRect(t.colors.cyan, Offset(x, r.top), Size(blockW, r.height))
-                            },
-                        ) { inner() }
+                        val field: @Composable () -> Unit = {
+                            Box(
+                                Modifier.layout { measurable, constraints ->
+                                    val p = measurable.measure(constraints)
+                                    layout(p.width, p.height) {
+                                        if (!multi) {
+                                            val l = lastLayout[0]
+                                            val r = l?.let { cursorRectForLayout(shown.selection.start, shown.text, it.layoutInput.text.text) { o -> it.getCursorRect(o) } }
+                                            if (l != null && r != null) {
+                                                hScrollX = hScroll.update(r.left, r.top, CURSOR_THICKNESS_DP.dp.toPx(), p.width.toFloat(), maxOf(p.width, l.size.width).toFloat())
+                                            }
+                                        }
+                                        p.place(0, 0)
+                                    }
+                                }.drawBehind {
+                                    val l = layout ?: return@drawBehind
+                                    // The selection moves before onTextLayout. A stale layout throws from getCursorRect.
+                                    val r = cursorRectForLayout(shown.selection.start, shown.text, l.layoutInput.text.text) { l.getCursorRect(it) }
+                                        ?: return@drawBehind
+                                    // Multi-line: this box scrolls with the text, so unscrolled coordinates are right.
+                                    val scrollX = if (multi) 0f else hScrollX
+                                    if (!focused || !blink.value || !shown.selection.collapsed) return@drawBehind
+                                    val b = caretBlock(r.left, r.top, r.height, blockW, scrollX)
+                                    // Clip to the field: past the viewport only into the padding, never onto the frame.
+                                    val over = caretOverhang(t.spacing.m.toPx(), width.toPx())
+                                    clipRect(left = 0f, top = 0f, right = size.width + over, bottom = size.height) {
+                                        drawRect(t.colors.cyan, Offset(b.x, b.y), Size(b.width, b.height))
+                                    }
+                                },
+                            ) { inner() }
+                        }
+                        if (multi) {
+                            Box(
+                                Modifier.fillMaxWidth()
+                                    .then(if (capPx != null) Modifier.heightIn(max = with(density) { capPx.toDp() }) else Modifier)
+                                    .onSizeChanged { viewportH = it.height }
+                                    .verticalScroll(vScroll),
+                            ) { field() }
+                        } else {
+                            field()
+                        }
                     }
                 }
             },
@@ -916,6 +974,12 @@ fun HudTextField(
         )
     }
 }
+
+/** Past this many lines a multi-line field is not height-capped (the cap would be the whole text). */
+private const val MAX_CAPPED_LINES = 1000
+
+/** Compose's own cursor is this wide; its scroller keeps that much of the caret in view. */
+private const val CURSOR_THICKNESS_DP = 2f
 
 /**
  * Cursor blink: true / false every [Tokens.Motion.CURSOR_BLINK_MS] while [active], restarting on
