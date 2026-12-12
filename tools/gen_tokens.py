@@ -166,6 +166,15 @@ def generate(root: Path, cfg: dict) -> dict:
     k.append("        val DISABLED_DASH_DP = floatArrayOf(" + ", ".join(num(x) for x in t['state']['disabled']['dashDp']) + ")")
     k.append("    }")
     k.append("")
+    cc = t["layout"]["chamferControl"]
+    k.append("    /** Opt-in chamfer controls (HudChamferButton and family). */")
+    k.append("    object ChamferControl {")
+    k.append(f"        const val CUT_DP: Float = {num(cc['cutDp'])}")
+    k.append(f"        const val CHIP_CUT_DP: Float = {num(cc['chipCutDp'])}")
+    k.append(f"        const val CHIP_HEIGHT_DP: Int = {int(cc['chipHeightDp'])}")
+    k.append(f"        const val CHECK_SIDE_DP: Int = {int(cc['checkSideDp'])}")
+    k.append("    }")
+    k.append("")
     k.append("    /** Type scale: size, tracking and line height in sp, weight 100-900. */")
     k.append("    object Type {")
     for key, v in t["type"]["scaleSp"].items():
