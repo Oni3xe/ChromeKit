@@ -11,7 +11,17 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.dp
+import com.oni3xe.chromekit.HudBadge
 import com.oni3xe.chromekit.HudButton
+import com.oni3xe.chromekit.HudChamferButton
+import com.oni3xe.chromekit.HudChamferChip
+import com.oni3xe.chromekit.HudChamferIconButton
+import com.oni3xe.chromekit.HudCheckBox
 import com.oni3xe.chromekit.HudButtonRow
 import com.oni3xe.chromekit.HudRowButton
 import com.oni3xe.chromekit.HudRowTab
@@ -104,5 +114,73 @@ fun Gallery(modifier: Modifier = Modifier) {
     ) {
         Text("// BUTTONS", style = t.type.header, color = t.colors.red, modifier = Modifier.padding(horizontal = t.spacing.l))
         ButtonStyle.entries.forEach { StyleBoard(it) }
+        ChamferBoard()
+    }
+}
+
+/** A plain plus, so the icon button needs no app glyph. */
+private fun DrawScope.plus(c: Color) {
+    val s = size.minDimension * 0.18f
+    val m = Offset(size.width / 2, size.height / 2)
+    drawLine(c, Offset(m.x - s, m.y), Offset(m.x + s, m.y), 2.dp.toPx())
+    drawLine(c, Offset(m.x, m.y - s), Offset(m.x, m.y + s), 2.dp.toPx())
+}
+
+/** The opt-in chamfer controls: every state, a fill-cell toolbar, chips, checkboxes and badges. */
+@Composable
+fun ChamferBoard() {
+    val t = CybrTheme.tokens
+    Column(Modifier.fillMaxWidth().padding(horizontal = t.spacing.l), verticalArrangement = Arrangement.spacedBy(t.spacing.m)) {
+        Text("CHAMFER", style = t.type.section, color = t.colors.cyan)
+        Text("opt-in controls on the kit cut outline; HudButton is untouched", style = t.type.caption, color = t.colors.textMuted)
+        HudRule()
+        Row(horizontalArrangement = Arrangement.spacedBy(t.spacing.m), verticalAlignment = Alignment.Top) {
+            States.forEach { s ->
+                Column(verticalArrangement = Arrangement.spacedBy(t.spacing.s)) {
+                    Text(s.name, style = t.type.caption, color = t.colors.textMuted)
+                    HudChamferButton("Run", enabled = s.enabled, selected = s.selected, press = hudPressPreview(s.phase)) {}
+                }
+            }
+        }
+        Text("PRIMARY / ACCENT", style = t.type.caption, color = t.colors.textMuted)
+        Row(horizontalArrangement = Arrangement.spacedBy(t.spacing.m)) {
+            HudChamferButton("Run", filled = true) {}
+            HudChamferButton("Open", accent = t.colors.cyan) {}
+            HudChamferButton("Run", filled = true, enabled = false) {}
+        }
+        Text("TOOLBAR (fillCell)", style = t.type.caption, color = t.colors.textMuted)
+        Row(horizontalArrangement = Arrangement.spacedBy(t.spacing.m)) {
+            HudChamferButton("Run", Modifier.weight(1.4f), filled = true, fillCell = true) {}
+            HudChamferButton("Skip", Modifier.weight(1f), fillCell = true) {}
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(t.spacing.m)) {
+            HudChamferButton("Add", Modifier.weight(1f), bracket = false, fillCell = true) {}
+            HudChamferButton("Edit", Modifier.weight(1f), bracket = false, selected = true, fillCell = true) {}
+            HudChamferButton("Export", Modifier.weight(1f), bracket = false, accent = t.colors.cyan, fillCell = true) {}
+        }
+        Text("ICON", style = t.type.caption, color = t.colors.textMuted)
+        Row(horizontalArrangement = Arrangement.spacedBy(t.spacing.m)) {
+            HudChamferIconButton("Add", DpSize(48.dp, 48.dp), caption = "ADD", onClick = {}) { plus(it) }
+            HudChamferIconButton("Add", DpSize(48.dp, 48.dp), selected = true, caption = "ON", state = "On", press = hudPressPreview(PressPhase.Normal), onClick = {}) { plus(it) }
+            HudChamferIconButton("Add", DpSize(64.dp, 48.dp), filled = true, onClick = {}) { plus(it) }
+            HudChamferIconButton("Add", DpSize(48.dp, 48.dp), enabled = false, onClick = {}) { plus(it) }
+        }
+        Text("CHIPS", style = t.type.caption, color = t.colors.textMuted)
+        Row(horizontalArrangement = Arrangement.spacedBy(t.spacing.m)) {
+            HudChamferChip("All", selected = true) {}
+            HudChamferChip("Recent", selected = false) {}
+            HudChamferChip("Pinned", selected = false, enabled = false) {}
+        }
+        Text("CHECKBOX / BADGE", style = t.type.caption, color = t.colors.textMuted)
+        Row(horizontalArrangement = Arrangement.spacedBy(t.spacing.xl), verticalAlignment = Alignment.CenterVertically) {
+            HudCheckBox("On", checked = true, onToggle = {})
+            HudCheckBox("Off", checked = false, onToggle = {})
+            HudCheckBox("Locked", checked = true, onToggle = {}, enabled = false)
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(t.spacing.m)) {
+            HudBadge("NEW", t.colors.cyan)
+            HudBadge("LIVE", t.colors.green)
+            HudBadge("BETA", t.colors.gold)
+        }
     }
 }
