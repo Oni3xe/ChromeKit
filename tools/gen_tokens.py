@@ -157,6 +157,14 @@ def generate(root: Path, cfg: dict) -> dict:
     k.append(f"        const val PANEL_PADDING: Int = {int(s['panelPaddingDp'])}")
     k.append("    }")
     k.append("")
+    sl = t["layout"]["slider"]
+    k.append("    /** Opt-in HudSlider. */")
+    k.append("    object Slider {")
+    k.append(f"        const val TRACK_DP: Int = {int(sl['trackDp'])}")
+    k.append(f"        const val THUMB_DP: Int = {int(sl['thumbDp'])}")
+    k.append(f"        const val TOUCH_HEIGHT_DP: Int = {int(sl['touchHeightDp'])}")
+    k.append("    }")
+    k.append("")
     sh = t["shape"]
     k.append("    object Shape {")
     k.append(f"        const val CORNER_RADIUS_DP: Float = {num(sh['cornerRadiusDp'])}")
