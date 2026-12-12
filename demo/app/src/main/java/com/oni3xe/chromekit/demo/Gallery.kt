@@ -115,6 +115,7 @@ fun Gallery(modifier: Modifier = Modifier) {
         Text("// BUTTONS", style = t.type.header, color = t.colors.red, modifier = Modifier.padding(horizontal = t.spacing.l))
         ButtonStyle.entries.forEach { StyleBoard(it) }
         ChamferBoard()
+        IconBoard()
     }
 }
 
