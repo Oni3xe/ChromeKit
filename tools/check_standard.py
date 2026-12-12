@@ -156,8 +156,8 @@ def check_compose(root: Path, c: dict, files: list) -> list:
                 problems.append(f"{rel}:{n}: panel and tab outlines are straight lines (square or 45° cuts), never curves: {line.strip()}")
             if rel in outlines and path.suffix == ".kt" and HAND_PATH.search(code):
                 problems.append(f"{rel}:{n}: {HAND_PATH_WHY}: {line.strip()}")
-            # buttons and tabs never truncate; HudListRow may draw an opt-in subtitle ellipsis
-            if rel in hud and "TextOverflow.Ellipsis" in code and not rel.endswith("/HudList.kt"):
+            # buttons and tabs never truncate; HudListRow and the deck bar's title lines may ellipsize
+            if rel in hud and "TextOverflow.Ellipsis" in code and not rel.endswith(("/HudList.kt", "/HudDeckBar.kt")):
                 problems.append(f"{rel}:{n}: buttons and tabs are never truncated: {line.strip()}")
     return problems
 
