@@ -334,6 +334,7 @@ keeps its frame colour (`red.dim`, primary with Shadow) and draws no glow, and t
 own edge-to-edge background layer with `Modifier.chromekitGlassBackground(tokens)`. The theme-`bg`
 tint (alpha 0.65 when blurred, 0.70 on the pre-31 fallback) is `Modifier.chromekitGlassTint(tokens)`,
 drawn *inside* `hudScreenFrame()` (`HudWindow` does this).
+With glass off `HudWindow` fills the same area with an opaque theme-`bg` (`Modifier.chromekitSolidSurface(tokens)`), so the panel sits solid on top of the wallpaper.
 `Modifier.chromekitGlassGlow(tokens)` adds the glass glow to a key element (clock, active button).
 No new dependency.
 
@@ -485,9 +486,10 @@ launcher's look and break away, the same as `useGlass`.
   UI in `ChromekitTheme` picks the new columns up with a pin bump and no other code. An app that
   calls `CybrTheme` directly stays on Segmented and Regular (the kit default) until it passes a style or switches to
   `ChromekitTheme`. No new permission, no new component, no new `<queries>` entry.
-- `LAUNCHER_CERT_SHA256` is currently `LAUNCHER_CERT_SHA256_PLACEHOLDER`: until Oni3xe pins the
-  launcher's release certificate hash there, release builds **fail closed** (no provider is even
-  queried).
+- `LAUNCHER_CERT_SHA256` is the OniLauncher release certificate
+  (`bc51dd8ea779083cd3daff1d0d37fecbeb469c31b04167f982e86e591f96c2fc`, alias `onilauncher`). Release builds
+  trust a launcher signed with that key and nothing else; a missing or malformed pin fails closed (no provider
+  is even queried).
 - Debug builds: pass `allowDebug = BuildConfig.DEBUG` once, before anything else reads the theme
   (`ChromekitTheme(state = rememberChromekitThemeState(allowDebug = BuildConfig.DEBUG)) { … }`, or
   `ChromekitThemeState.get(context, BuildConfig.DEBUG)` in a Service/IME), and enable

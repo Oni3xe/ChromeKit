@@ -101,6 +101,7 @@ import com.oni3xe.chromekit.theme.CybrTheme
 import com.oni3xe.chromekit.theme.LocalButtonSize
 import com.oni3xe.chromekit.theme.LocalButtonStyle
 import com.oni3xe.chromekit.theme.chromekitGlassTint
+import com.oni3xe.chromekit.theme.chromekitSolidSurface
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -693,8 +694,9 @@ fun Modifier.hudScreenFrame(): Modifier = composed {
  * Edge-to-edge app window (MaxDoc-style): [backdrop] fills the whole window behind transparent
  * system bars; [modifier] (safe-drawing insets, a margin) is applied to a chamfered
  * [hudScreenFrame] over it. The frame clips its children and, when glass is on, draws the
- * theme-`bg` tint ([chromekitGlassTint], alpha 0.65 blurred / 0.70 pre-31) inside the cut only —
- * never as a solid bezel outside the frame. Draw wallpaper / `chromekitGlassBackground` (blur,
+ * theme-`bg` tint ([chromekitGlassTint], alpha 0.65 blurred / 0.70 pre-31) inside the cut only; with
+ * glass off it fills the cut with an opaque theme-`bg` panel ([chromekitSolidSurface]) over the
+ * wallpaper. Never a solid bezel outside the frame. Draw wallpaper / `chromekitGlassBackground` (blur,
  * no tint) in [backdrop].
  */
 @Composable
@@ -707,7 +709,9 @@ fun HudWindow(
     Box(Modifier.fillMaxSize()) {
         backdrop()
         Box(modifier.fillMaxSize().hudScreenFrame()) {
-            if (t.glass != null) Box(Modifier.matchParentSize().chromekitGlassTint(t))
+            // Glass on: translucent theme-bg tint over the blurred wallpaper. Glass off: an opaque theme-bg
+            // panel on top of the wallpaper (never see-through).
+            Box(Modifier.matchParentSize().then(if (t.glass != null) Modifier.chromekitGlassTint(t) else Modifier.chromekitSolidSurface(t)))
             content()
         }
     }

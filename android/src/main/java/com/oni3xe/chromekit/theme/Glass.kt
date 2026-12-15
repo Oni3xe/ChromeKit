@@ -1,8 +1,10 @@
 package com.oni3xe.chromekit.theme
 
 import android.os.Build
+import androidx.compose.foundation.background
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ShaderBrush
 import androidx.compose.ui.graphics.asComposeRenderEffect
 import androidx.compose.ui.graphics.graphicsLayer
@@ -54,6 +56,21 @@ fun Modifier.chromekitGlassTint(tokens: CybrTokens): Modifier {
         drawContent()
         drawRect(tint)
     }
+}
+
+/**
+ * The opaque fill for the *inside* of a chamfered [com.oni3xe.chromekit.hudScreenFrame] when glass is
+ * **off**: the theme's `bg` at full alpha, so the window panel sits solid on top of the wallpaper
+ * (the wallpaper only shows outside the frame). Null with glass on (the translucent
+ * [chromekitGlassTint] applies instead).
+ */
+fun chromekitSolidSurfaceColor(tokens: CybrTokens): Color? =
+    if (tokens.glass != null) null else tokens.colors.bg.copy(alpha = 1f)
+
+/** [chromekitSolidSurfaceColor] as a modifier: an opaque theme-bg fill with glass off, no-op with glass on. */
+fun Modifier.chromekitSolidSurface(tokens: CybrTokens): Modifier {
+    val c = chromekitSolidSurfaceColor(tokens) ?: return this
+    return background(c)
 }
 
 /** The glass glow for a key element (clock, active button); no-op with glass off. */
