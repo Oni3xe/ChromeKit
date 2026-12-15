@@ -334,6 +334,7 @@ keeps its frame colour (`red.dim`, primary with Shadow) and draws no glow, and t
 own edge-to-edge background layer with `Modifier.chromekitGlassBackground(tokens)`. The theme-`bg`
 tint (alpha 0.65 when blurred, 0.70 on the pre-31 fallback) is `Modifier.chromekitGlassTint(tokens)`,
 drawn *inside* `hudScreenFrame()` (`HudWindow` does this).
+With glass off `HudWindow` fills the same area with an opaque theme-`bg` (`Modifier.chromekitSolidSurface(tokens)`), so the panel sits solid on top of the wallpaper.
 `Modifier.chromekitGlassGlow(tokens)` adds the glass glow to a key element (clock, active button).
 No new dependency.
 

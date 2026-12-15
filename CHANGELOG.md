@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Fix: `HudWindow` with glass off paints an opaque theme-`bg` panel inside the frame (new `Modifier.chromekitSolidSurface`,
+  `chromekitSolidSurfaceColor`). It drew nothing there, so the wallpaper showed straight through the panel and ignored
+  the wallpaper settings. Glass on is unchanged (translucent `chromekitGlassTint` over the blurred wallpaper).
 - Theme sync: `LAUNCHER_CERT_SHA256` is now the real OniLauncher release certificate
   (`bc51dd8ea779083cd3daff1d0d37fecbeb469c31b04167f982e86e591f96c2fc`). It was the unusable placeholder, so release
   builds never trusted any launcher. Apps pinned to this version trust a launcher signed with the release key; the
