@@ -114,15 +114,16 @@ data class SharedTheme(
 )
 
 /**
- * Placeholder, NOT a real certificate hash. TODO(Oni3xe): replace with the SHA-256 of
- * cybr-launcher's release signing certificate (64 hex chars, e.g. from `apksigner verify
- * --print-certs`). While this placeholder is pinned, the launcher is never trusted and every app
- * uses its local theme (fail closed).
+ * A deliberately unusable pin (not 64 hex chars), kept as the known-bad value the tests feed to
+ * [LauncherTrust] to prove that a missing or malformed pin fails closed.
  */
 const val LAUNCHER_CERT_SHA256_PLACEHOLDER = "TODO_PIN_CYBR_LAUNCHER_RELEASE_CERT_SHA256"
 
-/** The pinned launcher signing-cert SHA-256 (release). */
-const val LAUNCHER_CERT_SHA256: String = LAUNCHER_CERT_SHA256_PLACEHOLDER
+/**
+ * The pinned launcher signing-cert SHA-256 (release): the OniLauncher release key, alias
+ * `onilauncher` (CN=Oni3xe, C=CA). Public value; check with `apksigner verify --print-certs`.
+ */
+const val LAUNCHER_CERT_SHA256: String = "bc51dd8ea779083cd3daff1d0d37fecbeb469c31b04167f982e86e591f96c2fc"
 
 /**
  * The box debug key's certificate SHA-256 (public; `~/.android/debug.keystore` on the build box,
@@ -179,7 +180,7 @@ class LauncherThemeClient(
 
     /** True only when the provider resolves to a pinned launcher (re-checked on every read). */
     private fun trusted(): Boolean {
-        // No usable pin (release placeholder, no debug): fail closed, no IPC
+        // No usable pin (malformed or empty, and no debug): fail closed, no IPC
         if (LauncherTrust.acceptedPins(pin, allowDebug, debugPin).isEmpty()) return false
         if (context.packageName == LauncherThemeContract.LAUNCHER_PACKAGE) return false
         val pm = context.packageManager

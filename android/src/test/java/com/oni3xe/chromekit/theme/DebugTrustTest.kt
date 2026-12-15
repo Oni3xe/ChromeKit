@@ -24,10 +24,17 @@ class DebugTrustTest {
         assertFalse(LauncherTrust.isTrusted(launcher, listOf(debugCert), debugPin = debugPin))
     }
 
-    @Test fun releasePlaceholderRejectsEverything() {
-        assertTrue(LauncherTrust.acceptedPins(LAUNCHER_CERT_SHA256, allowDebug = false).isEmpty())
+    @Test fun releasePinIsAlwaysAcceptedDebugOnlyOnRequest() {
+        val release = LauncherTrust.normalizePin(LAUNCHER_CERT_SHA256)!!
+        assertEquals(setOf(release), LauncherTrust.acceptedPins(LAUNCHER_CERT_SHA256, allowDebug = false))
+        assertEquals(setOf(release, LAUNCHER_DEBUG_CERT_SHA256), LauncherTrust.acceptedPins(LAUNCHER_CERT_SHA256, allowDebug = true))
+        // A debug-signed launcher is rejected by default (release behaviour), whatever the debug pin says
         assertFalse(LauncherTrust.isTrusted(launcher, listOf(debugCert)))
-        assertEquals(setOf(LAUNCHER_DEBUG_CERT_SHA256), LauncherTrust.acceptedPins(LAUNCHER_CERT_SHA256, allowDebug = true))
+    }
+
+    @Test fun malformedReleasePinLeavesOnlyDebugWhenAllowed() {
+        assertTrue(LauncherTrust.acceptedPins(LAUNCHER_CERT_SHA256_PLACEHOLDER, allowDebug = false).isEmpty())
+        assertEquals(setOf(LAUNCHER_DEBUG_CERT_SHA256), LauncherTrust.acceptedPins(LAUNCHER_CERT_SHA256_PLACEHOLDER, allowDebug = true))
     }
 
     @Test fun debugTrustStillPinsPackageAndSingleSigner() {

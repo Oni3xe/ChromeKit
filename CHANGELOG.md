@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- Theme sync: `LAUNCHER_CERT_SHA256` is now the real OniLauncher release certificate
+  (`bc51dd8ea779083cd3daff1d0d37fecbeb469c31b04167f982e86e591f96c2fc`). It was the unusable placeholder, so release
+  builds never trusted any launcher. Apps pinned to this version trust a launcher signed with the release key; the
+  box-debug-key trust is unchanged and still only applies when an app passes `allowDebug = true`.
+  `LAUNCHER_CERT_SHA256_PLACEHOLDER` stays as a known-bad pin for tests.
+
 ## v1.5.3 (tokens 1.2.0, 2026-12-06)
 
 Patch for the `HudTextField` block caret. Tokens are unchanged (`chromekit.version` stays `1.2.0`); bump the submodule
